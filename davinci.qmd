@@ -1,0 +1,4132 @@
+---
+title: "Whose Art Is in NYC's Museums?"
+subtitle: "Acquisitions at the Met and MoMA, 2000–2025"
+author: "Farah Topia, Felisita Abregonde Cheung, and Sean Bosch"
+editor:
+  mode: source
+format:
+  html:
+    embed-resources: true
+    code-fold: true
+    code-summary: "Show the code"
+    toc: true
+    toc-depth: 3
+execute:
+  eval: true
+  warning: false
+  message: false
+---
+<style>
+body { font-family: Arial, Helvetica, sans-serif; font-size:16px; color:#2f2f2f; line-height:1.6; }
+h1.title { font-family:"Segoe UI",Arial,sans-serif; font-size:28px; font-weight:600; color:#233B5D; }
+p.subtitle { font-size:18px; color:#4f5f70; }
+.quarto-title-meta-contents p { font-family:"Segoe Script","Brush Script MT",cursive; font-size:18px; color:#233B5D; }
+h2 { background:#dcefe1; color:#244a35; padding:7px 12px; border-radius:4px; margin-top:25px; font-size:19px; }
+h3 { background:#edf7ef; color:#315b40; padding:6px 10px; border-radius:4px; font-size:17px; }
+.executive-summary { background:#9fc5a8; color:#183b27; padding:14px 18px; border-radius:5px; font-size:1.45em; font-weight:600; margin:25px 0 15px; }
+thead { background:#cfe8d5; color:#244a35; }
+</style>
+
+
+::: {.columns}
+
+::: {.column width="50%"}
+
+[![Head of a King, Probably Khafre, Wearing the White Crown](https://collectionapi.metmuseum.org/api/collection/v1/iiif/329858/2020214/main-image){width=100% fig-alt="Ancient Egyptian royal head wearing a tall white crown."}](https://www.metmuseum.org/art/collection/search/329858)
+
+**The Met**  
+*Head of a King, Probably Khafre, Wearing the White Crown*  
+Egyptian, Old Kingdom, Dynasty 4, ca. **2520–2494 BCE**.  
+Limestone with inlaid materials. Bequest of Nanette B. Kelekian, 2020. Object no. **2021.41.80**. Image: The Metropolitan Museum of Art, public domain. [Artwork details](https://www.metmuseum.org/art/collection/search/329858).
+
+:::
+
+::: {.column width="50%"}
+
+[![William H. Johnson, Children, formerly titled Three Girls, 1941](https://www.moma.org/wp/inside_out/wp-content/uploads/2016/01/William-Johnson_hires-150x150.jpg){width=65% fig-alt="William H. Johnson painting of three girls in brightly colored clothing."}](https://www.moma.org/collection/works/199918)
+
+**MoMA**  
+William H. Johnson, *Children* (formerly *Three Girls*), **1941**.  
+Oil on wood panel. The Museum of Modern Art, New York. Image credit from MoMA’s 2016 publication: © 2016 Johnson Estate; photo courtesy Alexandre Gallery. [Artwork details](https://www.moma.org/collection/works/199918).
+
+:::
+
+:::
+
+*Two works illustrate the museums’ different historical scope. Creation dates are not acquisition dates. Images serve as an introduction, not as a representative sample of either collection. The supplied MoMA image is a 150 × 150 thumbnail and may appear soft when enlarged.*
+
+<div class="executive-summary">Executive Summary</div>
+Have women and artists from beyond Europe and North America gained ground at the Met and MoMA? Acquisition records offer a way to examine change after 2020.
+
+## Overview: The Met vs. MoMA
+
+The Met spans ancient through contemporary art. MoMA focuses on modern and contemporary work. Their different missions shape both the collections and the limits of comparison.
+
+| The Met | Versus | MoMA |
+|:---|:---:|:---|
+| **The Metropolitan Museum of Art** | **Museum** | **The Museum of Modern Art** |
+| **502,949 object records** | **Our downloaded artwork files** | **160,920 artwork records** |
+| Ancient through modern art; covers more than 5,000 years | **Historical scope** | Modern art; spans about 150 years |
+| Archaeological objects, coins, textiles, paintings, sculpture, and more | **What the collection includes** | Paintings, sculpture, photography, architecture, design, film, and other media |
+| Many ancient objects have no artist name | **Identifying creators** | Many works are associated with named artists, designers, or organizations |
+| Creator information appears within artwork records | **How the data is organized** | Separate artwork and artist files linked by creator identifiers |
+| `Artist Nationality`; birthplace requires separate verification | **Geographic information** | `Nationality`; birthplace requires separate verification |
+| `AccessionYear` | **When works entered the collection** | `DateAcquired` |
+| `Gallery Number` provides candidates for display verification | **Display information** | `OnView` provides recorded display information that must be inspected |
+| Creator IDs and multi-creator fields require API verification | **Main preparation challenge** | Artwork–artist links, multiple affiliations, and missing information require review |
+
+*Totals describe the saved CSV files, not individual artists, displayed works, or complete museum holdings.*
+
+### Why the Difference Matters {.unlisted}
+
+Collection size does not measure artist representation. Many ancient makers remain unidentified; MoMA covers a more recent period. Missing identities complicate comparisons.
+
+Creation and acquisition dates answer different questions. An ancient object may have entered a museum between 2000 and 2025.
+
+::: {.callout-note appearance="simple"}
+### Our Main Question
+
+Have the Met and MoMA added work by a wider range of artists—and did change accelerate after 2020?
+
+Acquisition records track change over time. Display records describe visibility in a saved snapshot.
+:::
+
+*Sources: [The Met collection overview](https://www.metmuseum.org/about-the-met) and [MoMA collection overview](https://www.moma.org/collection/about/). Record counts come from the downloaded files.*
+
+
+### Why Look at 2020? {.unlisted}
+
+Around 2020, many museums pledged broader representation. Subsequent changes in acquisitions cannot, by timing alone, establish why they occurred.
+
+## Task 2: Where the Data Comes From
+
+| Source | Files | What we examine |
+|---|---|---|
+| The Met | MetObjects.csv | Acquisition years, artists, nationality, and available gallery information |
+| MoMA | Artworks.csv and Artists.csv | Acquisition dates, artists, gender, and nationality |
+| Wikidata | Artist records | Missing gender and birthplace information, where available |
+
+File sizes and download dates document each snapshot. Missing display information remains unknown.
+
+### R Setup {.unlisted}
+
+```{r}
+#| code-summary: "Show package setup"
+library(tidyverse)
+library(fs)
+library(gt)
+```
+## Task 3: Data Acquisition
+The `01_data_acquisition.R` script saves originals under `data/raw` and records file counts and download details. Wikidata enrichment follows artist-ID checks.
+
+## Annual Representation of Women Artists
+
+What share of creators in each museum’s annual acquisitions are recorded as women?
+
+Each artist counts once per museum per year. Unknown gender remains in the denominator.
+
+```{r}
+#| label: annual-women-artists
+#| code-summary: "Show annual women artist comparison"
+
+library(tidyverse)
+library(gt)
+# Load the downloaded files before analyzing them.
+MET_RAW <- read_csv(
+  "data/raw/MetObjects.csv",
+  col_types = cols(.default = col_character()),
+  show_col_types = FALSE
+)
+
+MOMA_ARTWORKS_RAW <- read_csv(
+  "data/raw/Artworks.csv",
+  col_types = cols(.default = col_character()),
+  show_col_types = FALSE
+)
+
+MOMA_ARTISTS_RAW <- read_csv(
+  "data/raw/Artists.csv",
+  col_types = cols(.default = col_character()),
+  show_col_types = FALSE
+)
+
+# Split Met fields while preserving blank entries.
+split_met_field <- function(x) {
+  if (is.na(x)) x <- ""
+  str_split(x, fixed("|"))[[1]] |>
+    str_trim()
+}
+
+# Keep artist IDs and gender entries aligned.
+# If their lengths differ, retain the IDs but mark gender unknown.
+align_met_artists <- function(ids, genders) {
+
+  artist_ids <- split_met_field(ids)
+  gender_values <- split_met_field(genders)
+
+  aligned <- length(artist_ids) == length(gender_values)
+
+  tibble(
+    artist_id = artist_ids,
+    gender_raw = if (aligned) {
+      gender_values
+    } else {
+      rep(NA_character_, length(artist_ids))
+    },
+    alignment_issue = !aligned
+  )
+}
+
+# Met: expand artwork records into artist records.
+met_artist_records <- MET_RAW |>
+  transmute(
+    year = suppressWarnings(
+      as.integer(str_trim(AccessionYear))
+    ),
+    artist_id_raw = `Constituent ID`,
+    gender_raw = `Artist Gender`
+  ) |>
+  filter(between(year, 2000, 2025)) |>
+  mutate(
+    artists = map2(
+      artist_id_raw,
+      gender_raw,
+      align_met_artists
+    )
+  ) |>
+  select(year, artists) |>
+  unnest(artists) |>
+  filter(
+    !is.na(artist_id),
+    str_detect(artist_id, "^[0-9]+$"),
+    artist_id != "0"
+  ) |>
+  mutate(museum = "The Met")
+
+# MoMA: use artist IDs to connect artworks to artist records.
+moma_artist_records <- MOMA_ARTWORKS_RAW |>
+  transmute(
+    year = suppressWarnings(
+      as.integer(str_extract(DateAcquired, "^[0-9]{4}"))
+    ),
+    artist_id = str_extract_all(
+      coalesce(ConstituentID, ""),
+      "[0-9]+"
+    )
+  ) |>
+  filter(between(year, 2000, 2025)) |>
+  unnest_longer(artist_id) |>
+  filter(artist_id != "0") |>
+  left_join(
+    MOMA_ARTISTS_RAW |>
+      transmute(
+        artist_id = str_trim(ConstituentID),
+        gender_raw = Gender
+      ) |>
+      distinct(),
+    by = "artist_id",
+    relationship = "many-to-many"
+  ) |>
+  mutate(
+    museum = "MoMA",
+    alignment_issue = FALSE
+  )
+
+# Standardize labels without treating missing gender as male.
+artist_gender_records <- bind_rows(
+  met_artist_records,
+  moma_artist_records
+) |>
+  mutate(
+    gender_clean = str_to_lower(
+      str_squish(gender_raw)
+    ),
+    gender_status = case_when(
+      gender_clean %in% c("female", "woman", "women") ~
+        "Woman",
+      gender_clean %in% c("male", "man", "men") ~
+        "Man",
+      is.na(gender_clean) |
+        gender_clean %in% c(
+          "", "unknown", "not known", "n/a", "na"
+        ) ~ "Unknown",
+      TRUE ~ "Other recorded gender"
+    )
+  )
+
+# Resolve repeated records to one artist per museum per year.
+# Conflicting known labels are marked unknown for review.
+annual_artists <- artist_gender_records |>
+  group_by(museum, year, artist_id) |>
+  summarise(
+    known_labels = list(
+      unique(gender_status[gender_status != "Unknown"])
+    ),
+    .groups = "drop"
+  ) |>
+  mutate(
+    gender_status = map_chr(
+      known_labels,
+      \(x) if (length(x) == 1) x else "Unknown"
+    )
+  ) |>
+  select(-known_labels)
+
+annual_gender_summary <- annual_artists |>
+  group_by(museum, year) |>
+  summarise(
+    artists = n(),
+    women = sum(gender_status == "Woman"),
+    unknown = sum(gender_status == "Unknown"),
+    .groups = "drop"
+  ) |>
+  mutate(
+    women_share = women / artists,
+    unknown_share = unknown / artists
+  )
+
+# Put the two museums side by side.
+annual_gender_comparison <- annual_gender_summary |>
+  mutate(
+    museum = recode(
+      museum,
+      "The Met" = "met",
+      "MoMA" = "moma"
+    )
+  ) |>
+  pivot_wider(
+    names_from = museum,
+    values_from = c(
+      artists, women, women_share, unknown_share
+    ),
+    names_glue = "{museum}_{.value}"
+  ) |>
+  complete(year = 2000:2025) |>
+  arrange(year)
+
+annual_gender_comparison |>
+  select(
+    year,
+    met_artists,
+    met_women,
+    met_women_share,
+    met_unknown_share,
+    moma_artists,
+    moma_women,
+    moma_women_share,
+    moma_unknown_share
+  ) |>
+  gt() |>
+  tab_header(
+    title = "Whose Work Enters the Collection?",
+    subtitle = "Women among artists represented in annual acquisitions, 2000–2025"
+  ) |>
+  tab_spanner(
+    label = "The Met",
+    columns = starts_with("met_")
+  ) |>
+  tab_spanner(
+    label = "MoMA",
+    columns = starts_with("moma_")
+  ) |>
+  cols_label(
+    year = "Year",
+    met_artists = "All Artists",
+    met_women = "Women",
+    met_women_share = "Women (%)",
+    met_unknown_share = "Unknown Gender (%)",
+    moma_artists = "All Artists",
+    moma_women = "Women",
+    moma_women_share = "Women (%)",
+    moma_unknown_share = "Unknown Gender (%)"
+  ) |>
+  fmt_number(
+    columns = c(
+      met_artists, met_women,
+      moma_artists, moma_women
+    ),
+    decimals = 0,
+    use_seps = TRUE
+  ) |>
+  fmt_percent(
+    columns = c(
+      met_women_share, met_unknown_share,
+      moma_women_share, moma_unknown_share
+    ),
+    decimals = 1
+  ) |>
+  sub_missing(missing_text = "—") |>
+  tab_style(
+    style = list(
+      cell_fill(color = "#cfe8d5"),
+      cell_text(
+        weight = "bold",
+        color = "#244a35"
+      )
+    ),
+    locations = cells_column_labels()
+  ) |>
+  tab_options(
+    table.font.size = 12,
+    container.width = "100%",
+    container.overflow.x = TRUE
+  ) |>
+  tab_source_note(
+    source_note = md(
+      "**Reading the table:** Women (%) is the number of artists
+      recorded as women divided by all identified artists acquired
+      that year, including those with unknown gender. Each artist
+      counts once per museum per year. Missing or conflicting gender
+      records remain unknown. Artists without usable IDs are excluded."
+    )
+  ) |>
+  tab_source_note(
+    source_note = md(
+      "**Comparison limit:** Differences in missing gender information
+      can affect the comparison. These results describe the downloaded
+      records, before Wikidata enrichment and review of collective or
+      organizational creators."
+    )
+  )
+```
+
+### Step 1: Load Packages and Create Folders {.unlisted}
+
+```{r}
+#| label: acquisition-setup
+#| code-summary: "Show package and folder setup"
+
+# Install once in the Console if needed:
+# install.packages(c("tidyverse", "fs", "gt"))
+
+library(tidyverse)
+library(fs)
+library(gt)
+
+options(timeout = max(600, getOption("timeout")))
+
+data_dir <- path("data", "raw")
+processed_dir <- path("data", "processed")
+
+dir_create(data_dir)
+dir_create(processed_dir)
+```
+
+### Step 2: Download the Original Files {.unlisted}
+
+Existing downloads are reused. New files receive a source record, timestamp, and checksum.
+
+```{r}
+#| label: download-museum-data
+#| code-summary: "Show museum data downloads"
+
+DATA_SOURCES <- tribble(
+  ~source, ~url, ~filename,
+  "The Met",
+  "https://media.githubusercontent.com/media/metmuseum/openaccess/master/MetObjects.csv",
+  "MetObjects.csv",
+  "MoMA artworks",
+  "https://media.githubusercontent.com/media/MuseumofModernArt/collection/main/Artworks.csv",
+  "Artworks.csv",
+  "MoMA artists",
+  "https://media.githubusercontent.com/media/MuseumofModernArt/collection/main/Artists.csv",
+  "Artists.csv"
+)
+
+download_if_needed <- function(source, url, filename) {
+
+  local_path <- path(data_dir, filename)
+
+  if (!file_exists(local_path)) {
+
+    temporary_path <- paste0(local_path, ".part")
+
+    status <- download.file(
+      url,
+      temporary_path,
+      mode = "wb",
+      quiet = TRUE
+    )
+
+    if (
+      status != 0 ||
+      !file_exists(temporary_path) ||
+      file_size(temporary_path) == 0
+    ) {
+      stop("Download failed: ", source)
+    }
+
+    first_line <- readLines(
+      temporary_path,
+      n = 1,
+      warn = FALSE
+    )
+
+    if (
+      length(first_line) == 0 ||
+      grepl(
+        "git-lfs|<!DOCTYPE|<html",
+        first_line,
+        ignore.case = TRUE
+      )
+    ) {
+      stop("Expected a CSV file for: ", source)
+    }
+
+    file_move(temporary_path, local_path)
+
+    log_row <- tibble(
+      source = source,
+      url = url,
+      filename = filename,
+      downloaded_at_utc = format(
+        Sys.time(),
+        tz = "UTC",
+        usetz = TRUE
+      ),
+      md5 = unname(tools::md5sum(local_path))
+    )
+
+    log_path <- path(data_dir, "download_log.csv")
+
+    write_csv(
+      log_row,
+      log_path,
+      append = file_exists(log_path)
+    )
+  }
+
+  local_path
+}
+
+RAW_PATHS <- pmap_chr(
+  DATA_SOURCES,
+  download_if_needed
+)
+```
+
+### Step 3: Read and Check the Files {.unlisted}
+
+Columns initially remain text to preserve identifiers and original values. Dates and other types are converted during cleaning.
+
+```{r}
+#| label: read-museum-data
+#| code-summary: "Show file loading and parsing checks"
+
+read_museum_csv <- function(file) {
+
+  result <- read_csv(
+    file,
+    col_types = cols(.default = col_character()),
+    na = c("", "NA"),
+    show_col_types = FALSE
+  )
+
+  parsing_problems <- problems(result)
+
+  if (ncol(result) < 5) {
+    stop("Unexpected file structure: ", file)
+  }
+
+  if (nrow(parsing_problems) > 0) {
+    print(head(parsing_problems, 10))
+    stop("Resolve CSV parsing problems before continuing: ", file)
+  }
+
+  result
+}
+
+MET_RAW <- read_museum_csv(RAW_PATHS[1])
+
+MOMA_ARTWORKS_RAW <- read_museum_csv(RAW_PATHS[2])
+
+MOMA_ARTISTS_RAW <- read_museum_csv(RAW_PATHS[3])
+```
+
+### Step 4: Summarize the Downloaded Files {.unlisted}
+
+The table reports downloaded rows and columns. Counts can change with museum updates.
+
+```{r}
+#| label: museum-file-inventory
+#| code-summary: "Show file inventory"
+
+RAW_TABLES <- list(
+  MET_RAW,
+  MOMA_ARTWORKS_RAW,
+  MOMA_ARTISTS_RAW
+)
+
+data_inventory <- DATA_SOURCES |>
+  mutate(
+    rows = map_int(RAW_TABLES, nrow),
+    columns = map_int(RAW_TABLES, ncol),
+    md5 = map_chr(
+      RAW_PATHS,
+      \(x) unname(tools::md5sum(x))
+    )
+  )
+
+write_csv(
+  data_inventory,
+  path(processed_dir, "data_inventory.csv")
+)
+
+# Apply the same green styling to all report tables.
+style_museum_table <- function(table) {
+
+  table |>
+    gt::tab_style(
+      style = list(
+        gt::cell_fill(color = "#cfe8d5"),
+        gt::cell_text(
+          weight = "bold",
+          color = "#244a35"
+        )
+      ),
+      locations = gt::cells_column_labels()
+    ) |>
+    gt::tab_options(
+      table.font.size = 12,
+      container.width = "100%",
+      container.overflow.x = TRUE
+    )
+}
+
+data_inventory |>
+  select(source, filename, rows, columns) |>
+  gt::gt() |>
+  gt::tab_header(
+    title = "Our Downloaded Museum Files"
+  ) |>
+  gt::cols_label(
+    source = "Source",
+    filename = "File",
+    rows = "Rows",
+    columns = "Columns"
+  ) |>
+  gt::fmt_number(
+    columns = c(rows, columns),
+    decimals = 0,
+    use_seps = TRUE
+  ) |>
+  style_museum_table()
+```
+
+### Step 5: Preview the Museum Records {.unlisted}
+
+Each table previews 10 rows. Scroll horizontally for more columns; the source data remains unchanged.
+
+```{r}
+#| label: define-museum-preview
+#| code-summary: "Show preview table formatting"
+
+preview_table <- function(data, title) {
+
+  data |>
+    slice_head(n = 10) |>
+    gt::gt() |>
+    gt::tab_header(title = title) |>
+    style_museum_table()
+}
+```
+
+#### The Met {.unlisted}
+
+```{r}
+#| label: preview-met
+#| code-summary: "Show the Met preview"
+
+preview_table(
+  MET_RAW,
+  "The Met: First 10 Records"
+)
+```
+
+#### MoMA Artworks {.unlisted}
+
+```{r}
+#| label: preview-moma-artworks
+#| code-summary: "Show MoMA artwork preview"
+
+preview_table(
+  MOMA_ARTWORKS_RAW,
+  "MoMA: First 10 Artwork Records"
+)
+```
+
+#### MoMA Artists {.unlisted}
+
+```{r}
+#| label: preview-moma-artists
+#| code-summary: "Show MoMA artist preview"
+
+preview_table(
+  MOMA_ARTISTS_RAW,
+  "MoMA: First 10 Artist Records"
+)
+```
+
+### Check Artist Nationalities {.unlisted}
+
+Nationality labels require review before geographic classification. Nationality and birthplace are separate measures.
+
+```{r}
+#| code-summary: "Show nationality labels"
+
+met_nationalities <- MET_RAW |>
+  transmute(
+    nationality = str_squish(`Artist Nationality`)
+  ) |>
+  filter(
+    !is.na(nationality),
+    nationality != ""
+  ) |>
+  count(nationality, sort = TRUE)
+
+moma_nationalities <- MOMA_ARTISTS_RAW |>
+  transmute(
+    nationality = str_squish(Nationality)
+  ) |>
+  filter(
+    !is.na(nationality),
+    nationality != ""
+  ) |>
+  count(nationality, sort = TRUE)
+
+met_nationalities |>
+  slice_head(n = 40) |>
+  gt::gt() |>
+  gt::tab_header(
+    title = "The Met: Most Common Nationality Labels"
+  ) |>
+  gt::cols_label(
+    nationality = "Nationality as Recorded",
+    n = "Artwork Records"
+  )
+
+moma_nationalities |>
+  slice_head(n = 40) |>
+  gt::gt() |>
+  gt::tab_header(
+    title = "MoMA: Most Common Nationality Labels"
+  ) |>
+  gt::cols_label(
+    nationality = "Nationality as Recorded",
+    n = "Artist Records"
+  )
+```
+
+### Initial Data Checks {.unlisted}
+```{r}
+#| code-summary: "Show raw data structure"
+glimpse(MET_RAW)
+glimpse(MOMA_ARTWORKS_RAW)
+glimpse(MOMA_ARTISTS_RAW)
+```
+## Task 4: Data Cleaning and Preparation
+1. Standardize column names using lower-case letters and underscores.
+2. Use acquisition dates, not artwork creation dates; retain 2000–2025.
+3. Remove duplicate artwork IDs within each museum after inspecting conflicts.
+4. Resolve artist identifiers and expand multi-artist works into artwork–artist records without losing artwork IDs.
+5. Document exclusions for unidentified artists, collectives, and uncertain attributions. Keep counts of excluded records.
+6. Preserve original demographic fields; add source and verification fields for any enrichment.
+
+
+## Geography: Where Were the Artists Born?
+
+::: {.callout-note}
+Birthplace analysis awaits verified artist matches. The saved code is disabled.
+:::
+
+
+Are artists born beyond Europe and North America gaining a larger share of annual acquisitions?
+
+The planned measure uses verified birthplace, with each artist counted once per museum per acquisition year.
+
+### Prepare Birthplace Information {.unlisted}
+
+Unresolved birthplaces remain unknown. Birthplace does not establish ethnicity, citizenship, or where an artist worked.
+
+```{r}
+#| eval: false
+#| code-summary: "Prepare artist birthplace records"
+
+library(tidyverse)
+library(gt)
+
+birthplace_lookup <- BIRTHPLACE_DATA |>
+  transmute(
+    museum,
+    artist_id = as.character(artist_id),
+    birth_country = na_if(str_squish(birth_country), ""),
+    birth_continent = str_to_title(
+      na_if(str_squish(birth_continent), "")
+    )
+  ) |>
+  distinct()
+
+# Review duplicate artist records instead of multiplying joins.
+duplicate_birthplaces <- birthplace_lookup |>
+  count(museum, artist_id) |>
+  filter(n > 1)
+
+if (nrow(duplicate_birthplaces) > 0) {
+  stop(
+    "Resolve multiple birthplace records for the same artist ",
+    "before continuing."
+  )
+}
+
+artist_birthplace <- ARTIST_ACQUISITIONS |>
+  transmute(
+    museum,
+    year = as.integer(year),
+    artist_id = na_if(str_trim(as.character(artist_id)), "")
+  ) |>
+  filter(
+    between(year, 2000, 2025),
+    !is.na(artist_id)
+  ) |>
+  distinct(museum, year, artist_id) |>
+  left_join(
+    birthplace_lookup,
+    by = c("museum", "artist_id"),
+    relationship = "many-to-one"
+  ) |>
+  mutate(
+    birthplace_group = case_when(
+      birth_continent %in% c(
+        "Africa", "Asia", "South America", "Oceania"
+      ) ~ "Outside Europe and North America",
+      birth_continent %in% c(
+        "Europe", "North America"
+      ) ~ "Europe and North America",
+      TRUE ~ "Unknown or unresolved"
+    )
+  )
+```
+
+### Annual Birthplace Comparison {.unlisted}
+
+The analysis reports both the share born outside Europe and North America and the share with unknown birthplace.
+
+```{r}
+#| eval: false
+#| code-summary: "Calculate annual birthplace shares"
+
+annual_birthplace <- artist_birthplace |>
+  group_by(museum, year) |>
+  summarise(
+    all_artists = n(),
+    outside_artists = sum(
+      birthplace_group == "Outside Europe and North America"
+    ),
+    unknown_artists = sum(
+      birthplace_group == "Unknown or unresolved"
+    ),
+    .groups = "drop"
+  ) |>
+  mutate(
+    outside_share = outside_artists / all_artists,
+    unknown_share = unknown_artists / all_artists
+  )
+
+annual_birthplace |>
+  arrange(museum, year) |>
+  gt(groupname_col = "museum") |>
+  tab_header(
+    title = "Where Were Acquired Artists Born?",
+    subtitle = "Annual acquisitions, 2000–2025"
+  ) |>
+  cols_label(
+    year = "Year",
+    all_artists = "All Artists",
+    outside_artists = "Born Outside Europe / North America",
+    unknown_artists = "Unknown Birthplace",
+    outside_share = "Outside Share",
+    unknown_share = "Unknown Share"
+  ) |>
+  fmt_number(
+    columns = c(
+      all_artists, outside_artists, unknown_artists
+    ),
+    decimals = 0,
+    use_seps = TRUE
+  ) |>
+  fmt_percent(
+    columns = c(outside_share, unknown_share),
+    decimals = 1
+  ) |>
+  tab_style(
+    style = list(
+      cell_fill(color = "#cfe8d5"),
+      cell_text(weight = "bold", color = "#244a35")
+    ),
+    locations = cells_column_labels()
+  ) |>
+  tab_options(
+    container.width = "100%",
+    container.overflow.x = TRUE
+  ) |>
+  tab_source_note(
+    source_note = md(
+      "**Denominator:** All identified artists acquired that year,
+      including artists with unknown birthplace. Artists without
+      usable IDs are excluded. Each artist counts once per museum
+      per year."
+    )
+  )
+```
+
+### How Geographic Representation Changed {.unlisted}
+
+```{r}
+#| eval: false
+#| code-summary: "Chart annual birthplace representation"
+#| fig-width: 9
+#| fig-height: 6
+
+birthplace_plot <- annual_birthplace |>
+  select(
+    museum, year, outside_share, unknown_share
+  ) |>
+  pivot_longer(
+    cols = c(outside_share, unknown_share),
+    names_to = "measure",
+    values_to = "share"
+  ) |>
+  mutate(
+    measure = recode(
+      measure,
+      outside_share = "Born outside Europe and North America",
+      unknown_share = "Birthplace unknown or unresolved"
+    )
+  )
+
+ggplot(
+  birthplace_plot,
+  aes(
+    x = year,
+    y = share,
+    color = museum,
+    group = museum
+  )
+) +
+  geom_vline(
+    xintercept = 2020,
+    linetype = "dashed",
+    color = "gray50"
+  ) +
+  geom_line(linewidth = 1) +
+  geom_point(size = 1.8) +
+  facet_wrap(~ measure, ncol = 1) +
+  scale_y_continuous(
+    labels = scales::label_percent(),
+    limits = c(0, 1)
+  ) +
+  scale_x_continuous(
+    breaks = c(2000, 2005, 2010, 2015, 2020, 2025)
+  ) +
+  labs(
+    title = "Are the Museums Collecting Artists from Further Afield?",
+    subtitle = "Artist birthplace among annual acquisitions, 2000–2025",
+    x = "Acquisition Year",
+    y = "Share of Identified Artists",
+    color = NULL,
+    caption = paste(
+      "Each artist counts once per museum per year.",
+      "Dashed line marks 2020; it does not establish causation."
+    )
+  ) +
+  theme_minimal(base_size = 12) +
+  theme(
+    plot.title = element_text(face = "bold", color = "#233B5D"),
+    legend.position = "top",
+    panel.grid.minor = element_blank()
+  )
+```
+
+### Interpretation {.unlisted}
+
+A rising share could indicate broader birthplace representation. Changing data coverage could also affect the pattern.
+
+Testing acceleration after 2020 requires further analysis and an earlier baseline.
+
+## MoMA: Nationality by Continent
+
+The chart groups recorded nationality by continent. It does not measure birthplace, current citizenship, or artwork production location.
+
+### Classify Nationality Labels {.unlisted}
+
+The initial mapping covers common labels. Historical, mixed, and unmapped labels require review. North America includes Central America and the Caribbean.
+
+```{r}
+#| eval: true
+#| code-summary: "Group MoMA nationality labels by continent"
+
+library(tidyverse)
+
+# Load the saved artist file if it is not already available.
+if (!exists("MOMA_ARTISTS_RAW")) {
+  MOMA_ARTISTS_RAW <- read_csv(
+    "data/raw/Artists.csv",
+    col_types = cols(.default = col_character()),
+    show_col_types = FALSE
+  )
+}
+
+continent_labels <- list(
+  "North America" = c(
+    "american", "canadian", "mexican", "cuban",
+    "haitian", "jamaican", "dominican", "puerto rican",
+    "guatemalan", "costa rican", "panamanian",
+    "honduran", "nicaraguan", "salvadoran"
+  ),
+  "South America" = c(
+    "brazilian", "argentine", "argentinian", "chilean",
+    "colombian", "venezuelan", "peruvian", "ecuadorian",
+    "uruguayan", "paraguayan", "bolivian", "guyanese"
+  ),
+  "Europe" = c(
+    "french", "german", "british", "italian", "swiss",
+    "dutch", "austrian", "spanish", "polish", "swedish",
+    "danish", "finnish", "belgian", "czech", "portuguese",
+    "irish", "norwegian", "greek", "hungarian", "romanian",
+    "bulgarian", "croatian", "serbian", "slovenian",
+    "slovak", "estonian", "latvian", "lithuanian",
+    "icelandic", "ukrainian", "luxembourgish"
+  ),
+  "Asia" = c(
+    "japanese", "chinese", "taiwanese", "korean",
+    "south korean", "indian", "pakistani", "bangladeshi",
+    "sri lankan", "thai", "vietnamese", "filipino",
+    "indonesian", "malaysian", "singaporean",
+    "iranian", "iraqi", "israeli", "palestinian",
+    "lebanese", "syrian", "jordanian", "saudi arabian"
+  ),
+  "Africa" = c(
+    "south african", "nigerian", "ghanaian", "kenyan",
+    "ethiopian", "egyptian", "moroccan", "algerian",
+    "tunisian", "senegalese", "cameroonian",
+    "congolese", "zimbabwean", "sudanese"
+  ),
+  "Oceania" = c(
+    "australian", "new zealander", "new zealand",
+    "samoan", "fijian", "tongan"
+  )
+)
+
+nationality_map <- enframe(
+  continent_labels,
+  name = "continent",
+  value = "nationality_clean"
+) |>
+  unnest_longer(nationality_clean)
+
+# Preserve one category per artist ID.
+# Conflicting or unmapped labels require review.
+moma_continents <- MOMA_ARTISTS_RAW |>
+  transmute(
+    artist_id = na_if(str_trim(ConstituentID), ""),
+    nationality_clean = str_to_lower(
+      str_squish(Nationality)
+    )
+  ) |>
+  filter(!is.na(artist_id)) |>
+  distinct() |>
+  left_join(
+    nationality_map,
+    by = "nationality_clean",
+    relationship = "many-to-one"
+  ) |>
+  mutate(
+    continent = case_when(
+      is.na(nationality_clean) |
+        nationality_clean %in% c(
+          "", "unknown", "nationality unknown"
+        ) ~ "Unknown",
+      is.na(continent) ~ "Needs review",
+      TRUE ~ continent
+    )
+  ) |>
+  group_by(artist_id) |>
+  summarise(
+    continent = if (n_distinct(continent) == 1) {
+      first(continent)
+    } else {
+      "Needs review"
+    },
+    .groups = "drop"
+  )
+
+continent_summary <- moma_continents |>
+  count(continent, name = "artists") |>
+  mutate(
+    share = artists / sum(artists),
+    legend_label = paste0(
+      continent, " — ",
+      scales::percent(share, accuracy = 0.1)
+    )
+  )
+```
+
+### Artists by Recorded Nationality {.unlisted}
+
+```{r}
+#| eval: true
+#| code-summary: "Show continent pie chart"
+#| fig-width: 9
+#| fig-height: 6
+
+continent_colors <- c(
+  "Africa" = "#D89A45",
+  "Asia" = "#719E87",
+  "Europe" = "#233B5D",
+  "North America" = "#7B9CC1",
+  "South America" = "#AE7891",
+  "Oceania" = "#A5B874",
+  "Unknown" = "#B7B7B7",
+  "Needs review" = "#E1D7CA"
+)
+
+ggplot(
+  continent_summary,
+  aes(x = "", y = artists, fill = continent)
+) +
+  geom_col(
+    width = 1,
+    color = "white",
+    linewidth = 0.4
+  ) +
+  coord_polar(theta = "y") +
+  scale_fill_manual(
+    values = continent_colors,
+    breaks = continent_summary$continent,
+    labels = continent_summary$legend_label
+  ) +
+  labs(
+    title = "MoMA Artists’ National Affiliations",
+    subtitle = "Preliminary grouping by continent",
+    fill = NULL,
+    caption = paste(
+      "Source: MoMA Artists.csv. Each artist ID counts once.",
+      "\nAll years; not restricted to 2000–2025 acquisitions.",
+      "\nUnmapped or conflicting labels remain under 'Needs review'."
+    )
+  ) +
+  theme_void(base_size = 12) +
+  theme(
+    plot.title = element_text(
+      face = "bold",
+      color = "#233B5D",
+      size = 17
+    ),
+    legend.position = "right",
+    plot.caption = element_text(hjust = 0)
+  )
+```
+
+```{r}
+#| label: nationality-coverage
+#| eval: true
+#| include: false
+
+nationality_coverage <- MOMA_ARTISTS_RAW |>
+  dplyr::mutate(
+    artist_id = dplyr::na_if(
+      stringr::str_trim(ConstituentID), ""
+    ),
+    has_nationality = !is.na(Nationality) &
+      !stringr::str_to_lower(
+        stringr::str_squish(Nationality)
+      ) %in% c("", "unknown", "nationality unknown")
+  ) |>
+  dplyr::filter(!is.na(artist_id)) |>
+  dplyr::group_by(artist_id) |>
+  dplyr::summarise(
+    has_nationality = any(has_nationality),
+    .groups = "drop"
+  ) |>
+  dplyr::summarise(
+    total_artists = dplyr::n(),
+    labeled_artists = sum(has_nationality),
+    labeled_share = labeled_artists / total_artists
+  )
+```
+
+Of **`r scales::comma(nationality_coverage$total_artists)` artists** with usable IDs, **`r scales::comma(nationality_coverage$labeled_artists)`** (**`r scales::percent(nationality_coverage$labeled_share, accuracy = 0.1)`**) have recorded nationality. Some labels still need continent classification. MoMA’s labels do not necessarily indicate birthplace or current citizenship.
+
+
+```{r}
+#| eval: true
+#| code-summary: "Show unmapped nationality labels"
+
+library(tidyverse)
+
+MOMA_ARTISTS_RAW |>
+  dplyr::transmute(
+    nationality = stringr::str_squish(Nationality),
+    nationality_clean = stringr::str_to_lower(nationality)
+  ) |>
+  dplyr::filter(
+    !is.na(nationality_clean),
+    !nationality_clean %in% c(
+      "", "unknown", "nationality unknown"
+    )
+  ) |>
+  dplyr::anti_join(
+    nationality_map,
+    by = "nationality_clean"
+  ) |>
+  dplyr::count(nationality, sort = TRUE) |>
+  gt::gt() |>
+  gt::tab_header(
+    title = "Nationality Labels Requiring Review"
+  ) |>
+  gt::cols_label(
+    nationality = "Recorded Nationality",
+    n = "Artist Records"
+  )
+```
+## The Met: Artists’ National Affiliations
+
+This preliminary chart groups nationality by continent and counts each CSV-derived creator ID once across the downloaded collection. Its identifiers require verification.
+
+Nationality does not establish birthplace, citizenship, or artwork origin. Creator records may include organizations.
+
+### Prepare Artist-Level Records {.unlisted}
+
+Multi-creator records require aligned IDs and nationality entries. Unmatched entries remain unresolved.
+
+```{r}
+#| label: met-nationality-preparation
+#| eval: true
+#| code-summary: "Prepare Met creator nationalities"
+
+library(tidyverse)
+library(gt)
+
+if (!exists("MET_RAW")) {
+  MET_RAW <- read_csv(
+    "data/raw/MetObjects.csv",
+    col_types = cols(.default = col_character()),
+    show_col_types = FALSE
+  )
+}
+
+split_met_entries <- function(x) {
+  str_split(coalesce(x, ""), fixed("|"))[[1]] |>
+    str_trim()
+}
+
+align_met_nationalities <- function(ids, nationalities) {
+
+  ids <- split_met_entries(ids)
+  nationalities <- split_met_entries(nationalities)
+
+  aligned <- length(ids) == length(nationalities)
+
+  tibble(
+    artist_id = ids,
+    nationality_raw = if (aligned) {
+      nationalities
+    } else {
+      rep(NA_character_, length(ids))
+    },
+    alignment_issue = !aligned
+  )
+}
+
+met_creator_records <- MET_RAW |>
+  transmute(
+    creators = map2(
+      `Constituent ID`,
+      `Artist Nationality`,
+      align_met_nationalities
+    )
+  ) |>
+  unnest(creators) |>
+  filter(
+    str_detect(artist_id, "^[0-9]+$"),
+    artist_id != "0"
+  ) |>
+  mutate(
+    nationality_clean = str_to_lower(
+      str_squish(nationality_raw)
+    ),
+    nationality_clean = if_else(
+      is.na(nationality_clean) |
+        nationality_clean %in% c(
+          "", "unknown", "nationality unknown",
+          "not known", "n/a"
+        ),
+      NA_character_,
+      nationality_clean
+    )
+  )
+
+# Resolve repeated artwork records to one record per creator.
+# Different nonmissing labels are retained for manual review.
+met_creator_nationality <- met_creator_records |>
+  group_by(artist_id) |>
+  summarise(
+    labels = list(
+      sort(unique(
+        nationality_clean[!is.na(nationality_clean)]
+      ))
+    ),
+    had_alignment_issue = any(alignment_issue),
+    .groups = "drop"
+  ) |>
+  mutate(
+    label_count = lengths(labels),
+    nationality_label = map_chr(
+      labels,
+      \(x) if (length(x) == 0) {
+        NA_character_
+      } else {
+        paste(x, collapse = " / ")
+      }
+    )
+  )
+```
+
+### Group Nationalities by Continent {.unlisted}
+
+Mixed, historical, cross-continent, and unmapped labels remain under “Needs review.” North America includes Central America and the Caribbean.
+
+```{r}
+#| label: met-continent-mapping
+#| eval: true
+#| code-summary: "Map Met nationality labels to continents"
+
+met_continent_labels <- list(
+  "North America" = c(
+    "american", "canadian", "mexican", "cuban",
+    "haitian", "jamaican", "dominican", "puerto rican",
+    "guatemalan", "costa rican", "panamanian",
+    "honduran", "nicaraguan", "salvadoran"
+  ),
+  "South America" = c(
+    "brazilian", "argentine", "argentinian", "chilean",
+    "colombian", "venezuelan", "peruvian", "ecuadorian",
+    "uruguayan", "paraguayan", "bolivian", "guyanese"
+  ),
+  "Europe" = c(
+    "french", "german", "british", "english", "scottish",
+    "welsh", "italian", "swiss", "dutch", "netherlandish",
+    "austrian", "spanish", "polish", "swedish", "danish",
+    "finnish", "belgian", "czech", "portuguese", "irish",
+    "norwegian", "greek", "hungarian", "romanian",
+    "bulgarian", "croatian", "serbian", "slovenian",
+    "slovak", "estonian", "latvian", "lithuanian",
+    "icelandic", "ukrainian", "luxembourgish"
+  ),
+  "Asia" = c(
+    "japanese", "chinese", "taiwanese", "korean",
+    "south korean", "indian", "pakistani", "bangladeshi",
+    "sri lankan", "thai", "vietnamese", "filipino",
+    "indonesian", "malaysian", "singaporean",
+    "iranian", "iraqi", "israeli", "palestinian",
+    "lebanese", "syrian", "jordanian", "saudi arabian"
+  ),
+  "Africa" = c(
+    "south african", "nigerian", "ghanaian", "kenyan",
+    "ethiopian", "egyptian", "moroccan", "algerian",
+    "tunisian", "senegalese", "cameroonian",
+    "congolese", "zimbabwean", "sudanese"
+  ),
+  "Oceania" = c(
+    "australian", "new zealander", "new zealand",
+    "samoan", "fijian", "tongan"
+  )
+)
+
+met_nationality_map <- enframe(
+  met_continent_labels,
+  name = "continent",
+  value = "nationality_label"
+) |>
+  unnest_longer(nationality_label)
+
+met_artist_continents <- met_creator_nationality |>
+  left_join(
+    met_nationality_map,
+    by = "nationality_label",
+    relationship = "many-to-one"
+  ) |>
+  mutate(
+    continent = case_when(
+      label_count == 0 ~ "Unknown / unresolved",
+      label_count > 1 ~ "Needs review",
+      is.na(continent) ~ "Needs review",
+      TRUE ~ continent
+    )
+  )
+
+met_continent_summary <- met_artist_continents |>
+  count(continent, name = "artists") |>
+  mutate(
+    share = artists / sum(artists),
+    legend_label = paste0(
+      continent, " — ",
+      scales::percent(share, accuracy = 0.1)
+    )
+  )
+```
+
+### The Met: Nationality by Continent {.unlisted}
+
+```{r}
+#| label: met-nationality-pie
+#| eval: true
+#| code-summary: "Show classified Met creators by continent"
+#| fig-width: 9
+#| fig-height: 6
+
+met_classified_summary <- met_artist_continents |>
+  dplyr::filter(
+    continent %in% c(
+      "Africa", "Asia", "Europe",
+      "North America", "South America", "Oceania"
+    )
+  ) |>
+  dplyr::count(continent, name = "artists") |>
+  dplyr::mutate(
+    share = artists / sum(artists),
+    legend_label = paste0(
+      continent, " — ",
+      scales::percent(share, accuracy = 0.1)
+    )
+  )
+
+met_classified_total <- sum(met_classified_summary$artists)
+
+ggplot(
+  met_classified_summary,
+  aes(x = "", y = artists, fill = continent)
+) +
+  geom_col(
+    width = 1,
+    color = "white",
+    linewidth = 0.5
+  ) +
+  coord_polar(theta = "y") +
+  scale_fill_manual(
+    values = c(
+      "Africa" = "#D89A45",
+      "Asia" = "#719E87",
+      "Europe" = "#233B5D",
+      "North America" = "#7B9CC1",
+      "South America" = "#AE7891",
+      "Oceania" = "#A5B874"
+    ),
+    breaks = met_classified_summary$continent,
+    labels = met_classified_summary$legend_label
+  ) +
+  labs(
+    title = "The Met: National Affiliations by Continent",
+    subtitle = paste(
+      scales::comma(met_classified_total),
+      "distinct creators with classified nationality"
+    ),
+    fill = NULL,
+    caption = paste(
+      "Source: MetObjects.csv. Each creator ID counts once.",
+      "\nPercentages exclude unknown, unresolved, and unmapped labels.",
+      "\nRecorded nationality—not birthplace. All acquisition years."
+    )
+  ) +
+  theme_void(base_size = 12) +
+  theme(
+    plot.title = element_text(
+      face = "bold",
+      color = "#233B5D",
+      size = 17
+    ),
+    legend.position = "right",
+    plot.caption = element_text(hjust = 0)
+  )
+```
+
+The chart covers classified records only. It does not represent every Met creator, and the CSV-derived identities remain provisional.
+
+## Audit the Met’s Wikidata Links
+
+The audit checks Wikidata links, creator-ID alignment, and conflicting matches before birthplace acquisition.
+
+```{r}
+#| label: audit-met-wikidata
+#| eval: true
+#| code-summary: "Audit existing Met Wikidata links"
+
+library(tidyverse)
+library(gt)
+
+if (!exists("MET_RAW")) {
+  MET_RAW <- read_csv(
+    "data/raw/MetObjects.csv",
+    col_types = cols(.default = col_character()),
+    show_col_types = FALSE
+  )
+}
+
+split_audit_field <- function(x) {
+  str_split(coalesce(x, ""), fixed("|"))[[1]] |>
+    str_trim()
+}
+
+align_wikidata_links <- function(ids, links) {
+
+  ids <- split_audit_field(ids)
+  links <- split_audit_field(links)
+
+  aligned <- length(ids) == length(links)
+
+  tibble(
+    artist_id = ids,
+    wikidata_url = if (aligned) {
+      links
+    } else {
+      rep(NA_character_, length(ids))
+    },
+    alignment_issue = !aligned
+  )
+}
+
+met_wikidata_records <- MET_RAW |>
+  transmute(
+    creators = map2(
+      `Constituent ID`,
+      `Artist Wikidata URL`,
+      align_wikidata_links
+    )
+  ) |>
+  unnest(creators) |>
+  filter(
+    str_detect(artist_id, "^[0-9]+$"),
+    artist_id != "0"
+  ) |>
+  mutate(
+    wikidata_url = na_if(str_trim(wikidata_url), ""),
+    wikidata_id = str_match(
+      wikidata_url,
+      "^https?://(?:www\\.)?wikidata\\.org/(?:wiki|entity)/(Q[1-9][0-9]*)/?$"
+    )[, 2],
+    invalid_link = !is.na(wikidata_url) &
+      is.na(wikidata_id)
+  )
+
+# Collapse repeated artwork entries to one record per creator.
+met_wikidata_audit <- met_wikidata_records |>
+  group_by(artist_id) |>
+  summarise(
+    qids = list(
+      sort(unique(wikidata_id[!is.na(wikidata_id)]))
+    ),
+    had_alignment_issue = any(alignment_issue),
+    had_invalid_link = any(invalid_link),
+    .groups = "drop"
+  ) |>
+  mutate(
+    qid_count = lengths(qids),
+    wikidata_id = map_chr(
+      qids,
+      \(x) if (length(x) == 1) x else NA_character_
+    ),
+    status = case_when(
+      qid_count > 1 ~ "Conflicting Wikidata IDs",
+      qid_count == 1 &
+        (had_alignment_issue | had_invalid_link) ~
+        "One ID found — review flagged records",
+      qid_count == 1 ~ "One ID — ready for initial lookup",
+      had_alignment_issue ~ "No usable ID — alignment issue",
+      had_invalid_link ~ "No usable ID — unrecognized link",
+      TRUE ~ "No Wikidata link"
+    )
+  )
+
+# Flag cases where multiple Met creator IDs share a Wikidata ID.
+shared_qids <- met_wikidata_audit |>
+  filter(qid_count == 1) |>
+  count(wikidata_id, name = "met_creator_ids") |>
+  filter(met_creator_ids > 1)
+
+met_wikidata_audit <- met_wikidata_audit |>
+  mutate(
+    shared_qid = !is.na(wikidata_id) &
+      wikidata_id %in% shared_qids$wikidata_id,
+    status = if_else(
+      shared_qid,
+      "Shared Wikidata ID — review",
+      status
+    )
+  )
+
+met_wikidata_summary <- met_wikidata_audit |>
+  count(status, name = "creators") |>
+  mutate(
+    share = creators / sum(creators)
+  ) |>
+  arrange(desc(creators))
+
+met_wikidata_summary |>
+  gt() |>
+  tab_header(
+    title = "Can We Link the Met’s Creators to Wikidata?",
+    subtitle = "Distinct creator IDs in the downloaded collection"
+  ) |>
+  cols_label(
+    status = "Link Status",
+    creators = "Creators",
+    share = "Share of Creators"
+  ) |>
+  fmt_number(
+    columns = creators,
+    decimals = 0,
+    use_seps = TRUE
+  ) |>
+  fmt_percent(
+    columns = share,
+    decimals = 1
+  ) |>
+  tab_style(
+    style = list(
+      cell_fill(color = "#cfe8d5"),
+      cell_text(weight = "bold", color = "#244a35")
+    ),
+    locations = cells_column_labels()
+  ) |>
+  tab_source_note(
+    source_note = md(
+      "Valid link format does not confirm that the Wikidata entity
+      is the correct person or that birthplace information exists.
+      Missing or invalid creator IDs are excluded."
+    )
+  )
+
+# Save an audit file without the list column.
+dir.create(
+  "data/processed",
+  recursive = TRUE,
+  showWarnings = FALSE
+)
+
+met_wikidata_audit |>
+  mutate(
+    all_wikidata_ids = map_chr(
+      qids,
+      \(x) paste(x, collapse = " | ")
+    )
+  ) |>
+  select(-qids) |>
+  write_csv("data/processed/met_wikidata_link_audit.csv")
+
+# Candidate list for the next acquisition step.
+MET_WIKIDATA_CANDIDATES <- met_wikidata_audit |>
+  filter(status == "One ID — ready for initial lookup") |>
+  select(artist_id, wikidata_id)
+```
+
+### What This Audit Tells Us {.unlisted}
+
+The table separates usable links from records needing review. Repeated artworks do not intentionally increase creator counts; unreliable CSV IDs can still distort them.
+
+A sample lookup must verify identity and birthplace availability. A valid link alone proves neither.
+
+### Inspect Met Identifier Formatting {.unlisted}
+
+```{r}
+#| eval: true
+#| code-summary: "Inspect creator IDs and Wikidata link separators"
+
+MET_RAW |>
+  dplyr::filter(
+    !is.na(`Artist Wikidata URL`),
+    stringr::str_trim(`Artist Wikidata URL`) != ""
+  ) |>
+  dplyr::select(
+    `Object ID`,
+    `Artist Display Name`,
+    `Constituent ID`,
+    `Artist Wikidata URL`
+  ) |>
+  dplyr::slice_head(n = 12) |>
+  gt::gt() |>
+  gt::tab_header(
+    title = "Original Met Creator IDs and Wikidata Links"
+  ) |>
+  gt::tab_options(
+    container.width = "100%",
+    container.overflow.x = TRUE
+  )
+```
+
+## The Met: Currently on Display
+
+### Data Challenges and Our Response {.unlisted}
+
+The initial audit identified several obstacles to geographic analysis:
+
+- **Creator identifiers differed between CSV and API records.**
+  Sample checks showed that the CSV fields could not be reliably
+  separated using our original method.
+- **One artwork can have several credited creators.** Designers,
+  makers, and manufacturers must remain separate.
+- **Some creators are organizations rather than people.** Companies
+  cannot be included in an analysis of artists’ birthplaces.
+- **Nationality is not birthplace.** Museum nationality labels do
+  not establish where an artist was born.
+- **Wikidata coverage is incomplete.** A linked entity may lack a
+  birthplace, or its geographic information may require review.
+- **Display status changes.** A gallery assignment describes a
+  snapshot; it does not establish permanent exhibition.
+
+This section narrows the focus to public visibility. Gallery entries identify candidates; the Met API provides structured records for verification.
+
+A display snapshot describes gallery representation. It cannot establish changes in acquisition diversity after 2020.
+
+### Identify Works with Recorded Gallery Assignments {.unlisted}
+
+The CSV gallery field identifies candidates, not permanent display status.
+
+```{r}
+#| label: met-display-candidates
+#| eval: true
+#| code-summary: "Identify Met works with gallery assignments"
+
+library(tidyverse)
+library(gt)
+
+if (!exists("MET_RAW")) {
+  MET_RAW <- read_csv(
+    "data/raw/MetObjects.csv",
+    col_types = cols(.default = col_character()),
+    show_col_types = FALSE
+  )
+}
+
+MET_DISPLAY_CANDIDATES <- MET_RAW |>
+  mutate(
+    gallery_recorded = str_squish(`Gallery Number`)
+  ) |>
+  filter(
+    !is.na(gallery_recorded),
+    !str_to_lower(gallery_recorded) %in% c(
+      "", "0", "na", "n/a", "none", "not on view"
+    ),
+    !is.na(`Object ID`),
+    str_detect(`Object ID`, "^[0-9]+$")
+  ) |>
+  distinct(`Object ID`, .keep_all = TRUE)
+
+dir.create(
+  "data/processed",
+  recursive = TRUE,
+  showWarnings = FALSE
+)
+
+write_csv(
+  MET_DISPLAY_CANDIDATES,
+  "data/processed/met_display_candidates.csv"
+)
+
+MET_DISPLAY_CANDIDATES |>
+  count(Department, name = "works") |>
+  arrange(desc(works)) |>
+  gt() |>
+  tab_header(
+    title = "The Met: Works with Recorded Gallery Assignments",
+    subtitle = "Candidates for display-status verification"
+  ) |>
+  cols_label(
+    Department = "Department",
+    works = "Distinct Works"
+  ) |>
+  fmt_number(
+    columns = works,
+    decimals = 0,
+    use_seps = TRUE
+  ) |>
+  tab_style(
+    style = list(
+      cell_fill(color = "#cfe8d5"),
+      cell_text(weight = "bold", color = "#244a35")
+    ),
+    locations = cells_column_labels()
+  )
+```
+
+The saved CSV contains **`r scales::comma(nrow(MET_DISPLAY_CANDIDATES))` distinct works** with usable IDs and gallery entries. This is a candidate count, not a verified permanent-display total.
+
+### Birthplace Analysis Procedure {.unlisted}
+
+1. Verify the candidate works against the Met’s current on-view
+   records and save the retrieval date.
+2. Retrieve their structured API creator records, preserving creator
+   IDs, names, roles, and Wikidata links.
+3. Identify individual people separately from companies and other
+   organizations.
+4. Retrieve verified birthplace information from Wikidata.
+5. Resolve birthplaces to countries and continents using documented
+   geographic rules.
+6. Count each individual once across the verified display subset.
+7. Produce a continent pie chart and report how many individuals
+   have usable birthplace information.
+
+The planned chart, **“Birthplaces of Artists Represented in the Met’s Current Displays,”** will report both included and unresolved cases.
+
+The **`r scales::comma(nrow(MET_DISPLAY_CANDIDATES))` gallery-assignment candidates** include a large Egyptian Art group. Many ancient objects lack identified makers. A work may date to Ramesses II’s reign without preserving its artisans’ names. Unknown identities limit individual-birthplace analysis; they do not prove the artisans were never named.
+
+## MoMA: Currently on Display
+
+MoMA’s display entries describe a saved snapshot, not permanent exhibition.
+
+### Inspect Display Status {.unlisted}
+
+```{r}
+#| label: moma-display-status-audit
+#| eval: true
+#| code-summary: "Inspect MoMA display-status values"
+
+library(tidyverse)
+library(gt)
+
+if (!exists("MOMA_ARTWORKS_RAW")) {
+  MOMA_ARTWORKS_RAW <- read_csv(
+    "data/raw/Artworks.csv",
+    col_types = cols(.default = col_character()),
+    show_col_types = FALSE
+  )
+}
+
+MOMA_ARTWORKS_RAW |>
+  transmute(
+    display_value = na_if(str_squish(OnView), ""),
+    object_id = na_if(str_trim(ObjectID), "")
+  ) |>
+  mutate(
+    display_value = replace_na(
+      display_value,
+      "Missing / blank"
+    )
+  ) |>
+  group_by(display_value) |>
+  summarise(
+    works = n_distinct(object_id, na.rm = TRUE),
+    .groups = "drop"
+  ) |>
+  arrange(desc(works)) |>
+  gt() |>
+  tab_header(
+    title = "How MoMA Records Display Status",
+    subtitle = "Values in our downloaded artwork file"
+  ) |>
+  cols_label(
+    display_value = "Recorded OnView Value",
+    works = "Distinct Works"
+  ) |>
+  fmt_number(
+    columns = works,
+    decimals = 0,
+    use_seps = TRUE
+  ) |>
+  tab_style(
+    style = list(
+      cell_fill(color = "#cfe8d5"),
+      cell_text(weight = "bold", color = "#244a35")
+    ),
+    locations = cells_column_labels()
+  )
+
+MOMA_ARTWORKS_RAW |>
+  filter(
+    !is.na(OnView),
+    str_squish(OnView) != ""
+  ) |>
+  select(
+    ObjectID, Title, Artist,
+    ConstituentID, OnView, URL
+  ) |>
+  slice_head(n = 10) |>
+  gt() |>
+  tab_header(
+    title = "Sample Records with Display Information"
+  ) |>
+  tab_options(
+    container.width = "100%",
+    container.overflow.x = TRUE
+  )
+```
+
+## Who Is Represented in MoMA’s Recorded Displays?
+
+Recorded gallery works are linked to creator records. Each creator counts once, regardless of the number of displayed works.
+
+The downloaded snapshot includes both individuals and organizations.
+
+### Link Displayed Works to Creator Records {.unlisted}
+
+```{r}
+#| label: moma-display-creator-links
+#| eval: true
+#| code-summary: "Link MoMA gallery records to creators"
+
+library(tidyverse)
+library(gt)
+
+if (!exists("MOMA_ARTISTS_RAW")) {
+  MOMA_ARTISTS_RAW <- read_csv(
+    "data/raw/Artists.csv",
+    col_types = cols(.default = col_character()),
+    show_col_types = FALSE
+  )
+}
+
+# Select explicit MoMA floor locations.
+MOMA_DISPLAY_WORKS <- MOMA_ARTWORKS_RAW |>
+  mutate(
+    display_location = str_squish(OnView),
+    object_id = na_if(str_trim(ObjectID), "")
+  ) |>
+  filter(
+    !is.na(object_id),
+    str_detect(
+      coalesce(display_location, ""),
+      regex("MoMA\\s*,\\s*Floor\\b", ignore_case = TRUE)
+    )
+  ) |>
+  distinct(object_id, .keep_all = TRUE)
+
+# Separate creator IDs, not artist names or nationality strings.
+moma_display_links <- MOMA_DISPLAY_WORKS |>
+  transmute(
+    object_id,
+    artist_id = str_extract_all(
+      coalesce(ConstituentID, ""),
+      "[0-9]+"
+    )
+  ) |>
+  unnest_longer(artist_id) |>
+  filter(artist_id != "0") |>
+  distinct(object_id, artist_id)
+
+moma_artist_lookup <- MOMA_ARTISTS_RAW |>
+  transmute(
+    artist_id = na_if(str_trim(ConstituentID), ""),
+    artist_name = DisplayName,
+    nationality = na_if(str_squish(Nationality), ""),
+    wikidata_id = na_if(str_trim(`Wiki QID`), "")
+  ) |>
+  filter(!is.na(artist_id)) |>
+  distinct()
+
+if (anyDuplicated(moma_artist_lookup$artist_id) > 0) {
+  stop("Review duplicate artist IDs in Artists.csv before joining.")
+}
+
+MOMA_DISPLAY_CREATORS <- moma_display_links |>
+  distinct(artist_id) |>
+  left_join(
+    moma_artist_lookup |>
+      mutate(matched_artist_record = TRUE),
+    by = "artist_id",
+    relationship = "many-to-one"
+  ) |>
+  mutate(
+    nationality_clean = str_to_lower(nationality),
+    has_nationality = !is.na(nationality_clean) &
+      !nationality_clean %in% c(
+        "", "unknown", "nationality unknown",
+        "not known", "n/a"
+      )
+  )
+
+moma_display_coverage <- tibble(
+  measure = c(
+    "Works with recorded MoMA floor locations",
+    "Works linked to at least one creator ID",
+    "Distinct credited creator IDs",
+    "Creator IDs matched to Artists.csv",
+    "Creators with recorded nationality",
+    "Creators with a valid-format Wikidata QID"
+  ),
+  number = c(
+    nrow(MOMA_DISPLAY_WORKS),
+    n_distinct(moma_display_links$object_id),
+    nrow(MOMA_DISPLAY_CREATORS),
+    sum(
+      MOMA_DISPLAY_CREATORS$matched_artist_record %in% TRUE
+    ),
+    sum(MOMA_DISPLAY_CREATORS$has_nationality),
+    sum(
+      str_detect(
+        coalesce(MOMA_DISPLAY_CREATORS$wikidata_id, ""),
+        "^Q[1-9][0-9]*$"
+      )
+    )
+  )
+)
+
+moma_display_coverage |>
+  gt() |>
+  tab_header(
+    title = "From Gallery Records to Creator Information"
+  ) |>
+  cols_label(
+    measure = "Measure",
+    number = "Count"
+  ) |>
+  fmt_number(
+    columns = number,
+    decimals = 0,
+    use_seps = TRUE
+  ) |>
+  tab_style(
+    style = list(
+      cell_fill(color = "#cfe8d5"),
+      cell_text(weight = "bold", color = "#244a35")
+    ),
+    locations = cells_column_labels()
+  )
+```
+
+### Most Common Recorded Nationalities {.unlisted}
+
+Counts describe distinct creators, not artworks. Multiple and historical affiliations remain as recorded.
+
+```{r}
+#| label: moma-display-nationalities
+#| eval: true
+#| code-summary: "Show nationalities represented in gallery records"
+
+moma_display_nationalities <- MOMA_DISPLAY_CREATORS |>
+  mutate(
+    nationality_label = if_else(
+      has_nationality,
+      nationality_clean,
+      "Unknown / unavailable"
+    )
+  ) |>
+  count(
+    nationality_label,
+    name = "creators",
+    sort = TRUE
+  ) |>
+  mutate(
+    share = creators / sum(creators)
+  )
+
+moma_display_nationalities |>
+  slice_head(n = 15) |>
+  mutate(
+    nationality_label = str_to_title(nationality_label)
+  ) |>
+  gt() |>
+  tab_header(
+    title = "National Affiliations in MoMA’s Recorded Displays",
+    subtitle = "Top 15 labels, including unknown information"
+  ) |>
+  cols_label(
+    nationality_label = "Recorded Nationality",
+    creators = "Distinct Creators",
+    share = "Share of All Linked Creators"
+  ) |>
+  fmt_number(
+    columns = creators,
+    decimals = 0,
+    use_seps = TRUE
+  ) |>
+  fmt_percent(
+    columns = share,
+    decimals = 1
+  ) |>
+  tab_style(
+    style = list(
+      cell_fill(color = "#cfe8d5"),
+      cell_text(weight = "bold", color = "#244a35")
+    ),
+    locations = cells_column_labels()
+  ) |>
+  tab_source_note(
+    source_note = md(
+      "Percentages use all linked creator IDs, not just the top 15.
+      Nationality is not necessarily birthplace or current citizenship."
+    )
+  )
+```
+
+### What We Can Say So Far {.unlisted}
+
+Recorded MoMA floor locations cover **`r scales::comma(nrow(MOMA_DISPLAY_WORKS))` works**, linked to **`r scales::comma(nrow(MOMA_DISPLAY_CREATORS))` distinct creator IDs**. Of these, **`r scales::comma(sum(MOMA_DISPLAY_CREATORS$has_nationality))`** have recorded nationality.
+
+Gallery assignments do not establish artwork origin, artist birthplace, or storage status for missing entries.
+
+### Prepare for Birthplace Acquisition {.unlisted}
+
+```{r}
+#| label: moma-display-wikidata-candidates
+#| eval: true
+#| code-summary: "Save creator records and Wikidata candidates"
+
+MOMA_DISPLAY_WIKIDATA_CANDIDATES <- MOMA_DISPLAY_CREATORS |>
+  filter(
+    str_detect(
+      coalesce(wikidata_id, ""),
+      "^Q[1-9][0-9]*$"
+    )
+  ) |>
+  select(artist_id, artist_name, wikidata_id)
+
+dir.create(
+  "data/processed",
+  recursive = TRUE,
+  showWarnings = FALSE
+)
+
+write_csv(
+  MOMA_DISPLAY_CREATORS,
+  "data/processed/moma_display_creators.csv"
+)
+
+write_csv(
+  MOMA_DISPLAY_WIKIDATA_CANDIDATES,
+  "data/processed/moma_display_wikidata_candidates.csv"
+)
+```
+
+Birthplace lookup starts with saved Wikidata candidates. Person identities and ambiguous matches require verification before analysis.
+## MoMA Display Creators: Birthplace Acquisition
+
+MoMA-linked Wikidata IDs provide a starting point for person and birthplace checks. Missing information remains unknown.
+
+Successful responses are cached to avoid repeated downloads.
+
+### Download Wikidata Records {.unlisted}
+
+```{r}
+#| label: moma-download-wikidata
+#| eval: true
+#| code-summary: "Download and cache Wikidata creator records"
+
+library(tidyverse)
+library(httr2)
+library(gt)
+
+if (!exists("MOMA_DISPLAY_CREATORS")) {
+  MOMA_DISPLAY_CREATORS <- read_csv(
+    "data/processed/moma_display_creators.csv",
+    col_types = cols(.default = col_character()),
+    show_col_types = FALSE
+  )
+}
+
+creator_candidates <- MOMA_DISPLAY_CREATORS |>
+  transmute(
+    artist_id = as.character(artist_id),
+    artist_name,
+    wikidata_id = str_trim(wikidata_id)
+  ) |>
+  filter(
+    str_detect(
+      coalesce(wikidata_id, ""),
+      "^Q[1-9][0-9]*$"
+    )
+  ) |>
+  distinct()
+
+cache_dir <- "data/raw/wikidata_creators"
+
+dir.create(
+  cache_dir,
+  recursive = TRUE,
+  showWarnings = FALSE
+)
+
+qids <- sort(unique(creator_candidates$wikidata_id))
+
+if (length(qids) == 0) {
+  stop("No usable Wikidata IDs were found.")
+}
+
+missing_qids <- qids[
+  !file.exists(
+    file.path(cache_dir, paste0(qids, ".rds"))
+  )
+]
+
+# Request up to 40 entities at a time.
+batches <- split(
+  missing_qids,
+  ceiling(seq_along(missing_qids) / 40)
+)
+
+for (batch_ids in batches) {
+
+  response <- request(
+    "https://www.wikidata.org/w/api.php"
+  ) |>
+    req_user_agent(
+      "DataVinci-STA9750/1.0 (academic collection research)"
+    ) |>
+    req_url_query(
+      action = "wbgetentities",
+      ids = paste(batch_ids, collapse = "|"),
+      props = "labels|claims",
+      languages = "en",
+      format = "json"
+    ) |>
+    req_timeout(60) |>
+    req_retry(max_tries = 4) |>
+    req_perform() |>
+    resp_body_json()
+
+  if (!is.null(response$error)) {
+    stop(
+      "Wikidata returned an error: ",
+      response$error$info
+    )
+  }
+
+  for (qid in batch_ids) {
+
+    entity <- response$entities[[qid]]
+
+    if (is.null(entity)) {
+      stop("Wikidata response omitted requested ID: ", qid)
+    }
+
+    saveRDS(
+      list(
+        requested_qid = qid,
+        retrieved_at_utc = format(
+          Sys.time(),
+          tz = "UTC",
+          usetz = TRUE
+        ),
+        entity = entity
+      ),
+      file.path(cache_dir, paste0(qid, ".rds"))
+    )
+  }
+
+  Sys.sleep(1)
+}
+```
+
+### Identify People and Their Birthplaces {.unlisted}
+
+An absent “human” classification does not establish that an entity is an organization. These cases require review.
+
+Multiple birthplaces remain flagged; the first entry is not selected automatically.
+
+```{r}
+#| label: moma-extract-birthplaces
+#| eval: true
+#| code-summary: "Extract person status and birthplace identifiers"
+
+claim_item_ids <- function(entity, property) {
+
+  statements <- entity$claims[[property]]
+
+  if (is.null(statements)) {
+    return(character())
+  }
+
+  map_chr(
+    statements,
+    function(statement) {
+
+      # Ignore statements explicitly marked deprecated.
+      if (identical(statement$rank, "deprecated")) {
+        return(NA_character_)
+      }
+
+      value <- statement$mainsnak$datavalue$value$id
+
+      if (is.null(value)) NA_character_ else value
+    }
+  ) |>
+    discard(is.na) |>
+    unique()
+}
+
+wikidata_creator_summary <- map_dfr(
+  qids,
+  function(qid) {
+
+    cached <- readRDS(
+      file.path(cache_dir, paste0(qid, ".rds"))
+    )
+
+    entity <- cached$entity
+    missing_entity <- !is.null(entity$missing)
+
+    instance_ids <- claim_item_ids(entity, "P31")
+    birthplace_ids <- claim_item_ids(entity, "P19")
+
+    entity_label <- entity$labels$en$value
+
+    tibble(
+      wikidata_id = qid,
+      wikidata_label = if (is.null(entity_label)) {
+        NA_character_
+      } else {
+        entity_label
+      },
+      missing_entity = missing_entity,
+      recorded_as_human = "Q5" %in% instance_ids,
+      birthplace_count = length(birthplace_ids),
+      birthplace_ids = paste(
+        sort(birthplace_ids),
+        collapse = " | "
+      ),
+      retrieved_at_utc = cached$retrieved_at_utc
+    )
+  }
+)
+
+MOMA_DISPLAY_BIRTHPLACE_AUDIT <- MOMA_DISPLAY_CREATORS |>
+  select(artist_id, artist_name, wikidata_id) |>
+  distinct() |>
+  left_join(
+    wikidata_creator_summary,
+    by = "wikidata_id",
+    relationship = "many-to-one"
+  ) |>
+  mutate(
+    birthplace_status = case_when(
+      !str_detect(
+        coalesce(wikidata_id, ""),
+        "^Q[1-9][0-9]*$"
+      ) ~ "No usable Wikidata ID",
+      missing_entity %in% TRUE ~ "Wikidata entity missing",
+      is.na(recorded_as_human) ~ "Record requires review",
+      !recorded_as_human ~ "Not identified as human — review",
+      birthplace_count == 0 ~ "Person — no birthplace item found",
+      birthplace_count > 1 ~ "Person — multiple birthplaces",
+      TRUE ~ "Person — one birthplace found"
+    )
+  )
+
+dir.create(
+  "data/processed",
+  recursive = TRUE,
+  showWarnings = FALSE
+)
+
+write_csv(
+  MOMA_DISPLAY_BIRTHPLACE_AUDIT,
+  "data/processed/moma_display_birthplace_audit.csv"
+)
+```
+
+### Birthplace Coverage {.unlisted}
+
+```{r}
+#| label: moma-birthplace-coverage-table
+#| eval: true
+#| code-summary: "Show birthplace acquisition results"
+
+MOMA_DISPLAY_BIRTHPLACE_AUDIT |>
+  count(
+    birthplace_status,
+    name = "creators",
+    sort = TRUE
+  ) |>
+  mutate(
+    share = creators / sum(creators)
+  ) |>
+  gt() |>
+  tab_header(
+    title = "Can We Identify These Creators’ Birthplaces?",
+    subtitle = "Creators linked to recorded MoMA gallery assignments"
+  ) |>
+  cols_label(
+    birthplace_status = "Wikidata Result",
+    creators = "Creator IDs",
+    share = "Share of Creator IDs"
+  ) |>
+  fmt_number(
+    columns = creators,
+    decimals = 0,
+    use_seps = TRUE
+  ) |>
+  fmt_percent(
+    columns = share,
+    decimals = 1
+  ) |>
+  tab_style(
+    style = list(
+      cell_fill(color = "#cfe8d5"),
+      cell_text(weight = "bold", color = "#244a35")
+    ),
+    locations = cells_column_labels()
+  ) |>
+  tab_source_note(
+    source_note = md(
+      "Results describe linked Wikidata records, not independently
+      verified biographies. Organizations and unresolved entities
+      must be reviewed before calculating individual artists’ shares."
+    )
+  )
+```
+
+### Next: From Birthplaces to Continents {.unlisted}
+
+Birthplaces may be cities, villages, or hospitals. Country resolution must precede continent classification.
+
+Before charting, geographic matches require review, organizations must be separated, and duplicate person identities must be checked.
+
+A single birthplace was found for **309 of 612 creator IDs (50.5%)**. Another 35 had multiple birthplaces, 263 lacked usable Wikidata IDs, and five were not identified as human. These cases require review.
+
+The audit measures coverage, not continental origins. Any geographic chart must identify its resolved subset and exclusions.
+
+## The Met: Birthplace Clues in Museum Biographies
+
+Met biographies sometimes include locations alongside nationality and life dates. The text offers clues for verification against Getty ULAN or other sources.
+
+A biographical location is not automatically a birthplace. Preserve the wording and verify its meaning.
+
+### Inspect Available Biographical Information {.unlisted}
+
+```{r}
+#| label: met-display-biography-audit
+#| eval: true
+#| code-summary: "Inspect Met display-candidate biographies"
+
+library(tidyverse)
+library(gt)
+
+if (!exists("MET_DISPLAY_CANDIDATES")) {
+  MET_DISPLAY_CANDIDATES <- read_csv(
+    "data/processed/met_display_candidates.csv",
+    col_types = cols(.default = col_character()),
+    show_col_types = FALSE
+  )
+}
+
+MET_DISPLAY_BIOS <- MET_DISPLAY_CANDIDATES |>
+  transmute(
+    object_id = str_trim(`Object ID`),
+    title = Title,
+    department = Department,
+    creator_name = na_if(
+      str_squish(`Artist Display Name`), ""
+    ),
+    biography = na_if(
+      str_squish(`Artist Display Bio`), ""
+    ),
+    nationality = `Artist Nationality`,
+    ulan_url = `Artist ULAN URL`,
+    wikidata_url = `Artist Wikidata URL`
+  ) |>
+  mutate(
+    has_biography = !is.na(biography),
+    has_ulan_link = str_detect(
+      coalesce(ulan_url, ""),
+      regex(
+        "getty\\.edu/(?:page/)?ulan/",
+        ignore_case = TRUE
+      )
+    ),
+    explicit_birth_wording = str_detect(
+      coalesce(biography, ""),
+      regex(
+        "\\bborn\\s+(?:in|at)\\b|\\bbirthplace\\b|\\bplace of birth\\b",
+        ignore_case = TRUE
+      )
+    )
+  )
+
+met_bio_coverage <- tibble(
+  measure = c(
+    "Works in the display-candidate subset",
+    "Works with recorded creator names",
+    "Works with biography text",
+    "Works with explicit birthplace wording",
+    "Works with a Getty ULAN link"
+  ),
+  works = c(
+    nrow(MET_DISPLAY_BIOS),
+    sum(!is.na(MET_DISPLAY_BIOS$creator_name)),
+    sum(MET_DISPLAY_BIOS$has_biography),
+    sum(MET_DISPLAY_BIOS$explicit_birth_wording),
+    sum(MET_DISPLAY_BIOS$has_ulan_link)
+  )
+)
+
+met_bio_coverage |>
+  gt() |>
+  tab_header(
+    title = "What Biographical Information Is Available?",
+    subtitle = "Met works with recorded gallery assignments"
+  ) |>
+  cols_label(
+    measure = "Information Available",
+    works = "Artwork Records"
+  ) |>
+  fmt_number(
+    columns = works,
+    decimals = 0,
+    use_seps = TRUE
+  ) |>
+  tab_style(
+    style = list(
+      cell_fill(color = "#cfe8d5"),
+      cell_text(weight = "bold", color = "#244a35")
+    ),
+    locations = cells_column_labels()
+  ) |>
+  tab_source_note(
+    source_note = md(
+      "Counts describe artwork records, not unique people.
+      Categories overlap. Explicit wording is only a screening
+      rule; biographies without it may still contain birthplaces."
+    )
+  )
+```
+
+### Read the Original Biographies {.unlisted}
+
+Distinct name–biography combinations reduce repeated examples. They are not verified person identifiers.
+
+```{r}
+#| label: met-biography-examples
+#| eval: true
+#| code-summary: "Show original Met biography examples"
+
+MET_DISPLAY_BIOS |>
+  filter(has_biography) |>
+  distinct(
+    creator_name,
+    biography,
+    .keep_all = TRUE
+  ) |>
+  arrange(
+    desc(explicit_birth_wording),
+    creator_name
+  ) |>
+  slice_head(n = 25) |>
+  select(
+    object_id,
+    creator_name,
+    biography,
+    explicit_birth_wording
+  ) |>
+  gt() |>
+  tab_header(
+    title = "Birthplace Clues to Verify",
+    subtitle = "Original biography text; up to 25 examples"
+  ) |>
+  cols_label(
+    object_id = "Object ID",
+    creator_name = "Recorded Creator",
+    biography = "Original Biography",
+    explicit_birth_wording = "Explicit Birthplace Wording?"
+  ) |>
+  tab_options(
+    container.width = "100%",
+    container.overflow.x = TRUE
+  )
+```
+
+### Save Records for Review {.unlisted}
+
+```{r}
+#| label: save-met-biography-audit
+#| eval: true
+#| code-summary: "Save Met biography audit"
+
+dir.create(
+  "data/processed",
+  recursive = TRUE,
+  showWarnings = FALSE
+)
+
+write_csv(
+  MET_DISPLAY_BIOS,
+  "data/processed/met_display_biography_audit.csv"
+)
+```
+
+### Interpretation {.unlisted}
+
+Among **`r scales::comma(nrow(MET_DISPLAY_BIOS))` candidate works**, **`r scales::comma(sum(MET_DISPLAY_BIOS$has_biography))`** have biography text and **`r scales::comma(sum(MET_DISPLAY_BIOS$has_ulan_link))`** have a recognizable Getty ULAN link.
+
+These are artwork-level counts. Creators can recur, and artworks can have several creators. Birthplace shares require verified person identities.
+
+## The Met’s Selected Recent Acquisitions, 2020–2026
+
+Three editions of the Met’s *Recent Acquisitions: A Selection* highlight notable acquisitions and gifts. They are editorial selections, not a complete or random acquisition sample.
+
+Object origins will remain separate from artist nationality and birthplace.
+
+### Download the Publications {.unlisted}
+
+```{r}
+#| label: download-met-acquisition-publications
+#| eval: true
+#| code-summary: "Download Met acquisition PDFs directly"
+
+library(tidyverse)
+library(httr2)
+library(pdftools)
+library(gt)
+
+publication_dir <- "data/raw/met_publications"
+
+dir.create(
+  publication_dir,
+  recursive = TRUE,
+  showWarnings = FALSE
+)
+
+publication_sources <- tibble(
+  period = c(
+    "2020-2022",
+    "2022-2024",
+    "2024-2026"
+  ),
+  pdf_url = c(
+    "https://cdn.sanity.io/files/cctd4ker/production/dad93abb7b767a7c302b0704094d764d09e25d17.pdf",
+    "https://cdn.sanity.io/files/cctd4ker/production/f86f7b2162b343d2871cbe57687419b96dcdbc70.pdf",
+    "https://cdn.sanity.io/files/cctd4ker/production/fc8f3b3ecd72fb543f0114c2f4f0525cae4fb4f5.pdf"
+  )
+) |>
+  mutate(
+    file = file.path(
+      publication_dir,
+      paste0("recent_acquisitions_", period, ".pdf")
+    )
+  )
+
+download_met_pdf <- function(period, pdf_url, file) {
+
+  # Reuse valid files downloaded previously.
+  if (file.exists(file)) {
+    tryCatch(
+      pdftools::pdf_info(file),
+      error = function(e) {
+        stop(
+          "Existing PDF is unreadable: ", file,
+          "\nMove it aside before retrying."
+        )
+      }
+    )
+    return(file)
+  }
+
+  temporary_file <- paste0(file, ".part")
+
+  request(pdf_url) |>
+    req_user_agent("DataVinci-STA9750/1.0") |>
+    req_timeout(300) |>
+    req_retry(max_tries = 3) |>
+    req_perform(path = temporary_file)
+
+  # Confirm the downloaded file is a readable PDF.
+  pdftools::pdf_info(temporary_file)
+
+  if (!file.rename(temporary_file, file)) {
+    stop("Could not save downloaded PDF: ", file)
+  }
+
+  write_csv(
+    tibble(
+      period = period,
+      pdf_url = pdf_url,
+      downloaded_at_utc = format(
+        Sys.time(),
+        tz = "UTC",
+        usetz = TRUE
+      ),
+      md5 = unname(tools::md5sum(file))
+    ),
+    paste0(file, ".source.csv")
+  )
+
+  file
+}
+
+publication_sources <- publication_sources |>
+  mutate(
+    file = pmap_chr(
+      list(period, pdf_url, file),
+      download_met_pdf
+    )
+  )
+```
+
+## Geographic Origins of Selected Recent Acquisitions
+
+The study covers acquisition selections published for 2020–2022, 2022–2024, and 2024–2026.
+
+Findings describe the published highlights, not all Met acquisitions.
+
+### Extract Text from the Downloaded PDFs {.unlisted}
+
+```{r}
+#| label: extract-acquisition-pages
+#| eval: true
+#| code-summary: "Extract and save acquisition publication text"
+
+library(tidyverse)
+library(pdftools)
+
+publication_files <- tibble(
+  period = c(
+    "2020-2022",
+    "2022-2024",
+    "2024-2026"
+  )
+) |>
+  mutate(
+    file = file.path(
+      "data/raw/met_publications",
+      paste0("recent_acquisitions_", period, ".pdf")
+    )
+  )
+
+missing_files <- publication_files |>
+  filter(!file.exists(file))
+
+if (nrow(missing_files) > 0) {
+  stop(
+    "Run the PDF-download chunk first. Missing files:\n",
+    paste(missing_files$file, collapse = "\n")
+  )
+}
+
+publication_pages <- map2_dfr(
+  publication_files$period,
+  publication_files$file,
+  function(period, file) {
+
+    page_text <- pdftools::pdf_text(file)
+
+    tibble(
+      period = period,
+      pdf_page = seq_along(page_text),
+      text = page_text
+    )
+  }
+)
+
+dir.create(
+  "data/processed",
+  recursive = TRUE,
+  showWarnings = FALSE
+)
+
+write_csv(
+  publication_pages,
+  "data/processed/met_acquisition_publication_pages.csv"
+)
+
+publication_pages |>
+  count(period, name = "pages") |>
+  gt::gt() |>
+  gt::tab_header(
+    title = "PDF Text Successfully Extracted"
+  )
+```
+
+### Prepare Publication Text for Review {.unlisted}
+
+```{r}
+#| label: prepare-acquisition-origin-review
+#| eval: true
+#| code-summary: "Prepare publication evidence for geographic coding"
+
+library(tidyverse)
+library(gt)
+
+if (!exists("publication_pages")) {
+  publication_pages <- read_csv(
+    "data/processed/met_acquisition_publication_pages.csv",
+    col_types = cols(
+      period = col_character(),
+      pdf_page = col_integer(),
+      text = col_character()
+    ),
+    show_col_types = FALSE
+  )
+}
+
+# Accession-number matches are clues for locating entries.
+# They are not automatically counted as separate acquisitions.
+acquisition_page_review <- publication_pages |>
+  mutate(
+    accession_candidates = str_extract_all(
+      text,
+      "\\b(?:19|20)[0-9]{2}\\.[0-9]+(?:\\.[0-9]+)*(?:[a-z])?\\b"
+    ),
+    accession_candidates = map_chr(
+      accession_candidates,
+      \(x) paste(unique(x), collapse = " | ")
+    )
+  ) |>
+  select(
+    period,
+    pdf_page,
+    accession_candidates,
+    text
+  )
+
+dir.create(
+  "data/processed",
+  recursive = TRUE,
+  showWarnings = FALSE
+)
+
+write_csv(
+  acquisition_page_review,
+  "data/processed/met_acquisition_page_review.csv"
+)
+
+# Create an editable coding template without overwriting existing work.
+coding_file <- "data/processed/met_acquisition_origin_coding.csv"
+
+if (!file.exists(coding_file)) {
+  tibble(
+    period = character(),
+    entry_id = character(),
+    accession_number = character(),
+    title = character(),
+    pdf_page = integer(),
+    geographic_evidence = character(),
+    country_or_region = character(),
+    continent = character(),
+    verification_status = character(),
+    notes = character()
+  ) |>
+    write_csv(coding_file)
+}
+
+acquisition_page_review |>
+  group_by(period) |>
+  summarise(
+    pdf_pages = n(),
+    pages_with_accession_candidates = sum(
+      accession_candidates != ""
+    ),
+    .groups = "drop"
+  ) |>
+  gt() |>
+  tab_header(
+    title = "Publication Pages Ready for Review"
+  ) |>
+  cols_label(
+    period = "Publication Period",
+    pdf_pages = "PDF Pages",
+    pages_with_accession_candidates = "Pages with Possible Accession Numbers"
+  )
+```
+
+### Geographic Classification Rules {.unlisted}
+
+- Create one row per featured acquisition entry. Document entries
+  containing sets, archives, or several objects.
+- Record the PDF page and quote the evidence supporting geographic
+  origin.
+- Use the documented place of production or object origin.
+  Do not substitute artist nationality, birthplace, subject matter,
+  donor location, or excavation site without justification.
+- Assign Africa, Asia, Europe, North America, South America,
+  or Oceania using consistent geographic rules.
+- Keep uncertain or cross-region origins under
+  **Unknown / ambiguous** until reviewed.
+- Use **Verified** in `verification_status` only after checking
+  the entry against the PDF.
+- Identify repeated accession numbers across publications before
+  calculating a combined total.
+
+### What We Will Compare {.unlisted}
+
+The planned entry-level analysis will report continent shares and unresolved origins for each publication period.
+
+Period bars can show composition changes. A pooled pie requires verified entries and duplicate checks first.
+
+Post-2020 publications cannot establish acceleration without a comparable pre-2020 baseline.
+
+## Geographic References in Recent Acquisition Publications
+
+Selected geographic terms locate passages for review. The scan does not classify individual acquisitions.
+
+### Count Selected Geographic Terms {.unlisted}
+
+```{r}
+#| label: acquisition-geographic-word-scan
+#| eval: true
+#| code-summary: "Scan acquisition publications for geographic terms"
+
+library(tidyverse)
+library(gt)
+
+if (!exists("publication_pages")) {
+  publication_pages <- read_csv(
+    "data/processed/met_acquisition_publication_pages.csv",
+    show_col_types = FALSE
+  )
+}
+
+geographic_terms <- tribble(
+  ~term, ~pattern,
+  "Egypt / Egyptian", "\\bEgypt(?:ian)?\\b",
+  "Greece / Greek", "\\b(?:Greece|Greek)\\b",
+  "China / Chinese", "\\b(?:China|Chinese)\\b",
+  "Japan / Japanese", "\\bJapan(?:ese)?\\b",
+  "India / Indian", "\\bIndia(?:n)?\\b",
+  "France / French", "\\b(?:France|French)\\b",
+  "Italy / Italian", "\\bItal(?:y|ian)\\b",
+  "Germany / German", "\\bGerman(?:y)?\\b",
+  "Mexico / Mexican", "\\bMexic(?:o|an)\\b",
+  "Brazil / Brazilian", "\\bBrazil(?:ian)?\\b",
+  "Nigeria / Nigerian", "\\bNigeria(?:n)?\\b",
+  "Australia / Australian", "\\bAustralia(?:n)?\\b"
+)
+
+geographic_page_hits <- tidyr::crossing(
+  publication_pages |>
+    select(period, pdf_page, text),
+  geographic_terms
+) |>
+  mutate(
+    mentions = str_count(
+      coalesce(text, ""),
+      regex(pattern, ignore_case = TRUE)
+    )
+  )
+
+geographic_mentions <- geographic_page_hits |>
+  group_by(period, term) |>
+  summarise(
+    mentions = sum(mentions),
+    pages_with_mentions = sum(mentions > 0),
+    .groups = "drop"
+  )
+
+geographic_mentions |>
+  select(period, term, mentions) |>
+  pivot_wider(
+    names_from = period,
+    values_from = mentions,
+    values_fill = 0
+  ) |>
+  gt() |>
+  tab_header(
+    title = "Geographic References in Acquisition Publications",
+    subtitle = "Selected word mentions—not acquisition counts"
+  ) |>
+  cols_label(term = "Search Terms") |>
+  tab_style(
+    style = list(
+      cell_fill(color = "#cfe8d5"),
+      cell_text(weight = "bold", color = "#244a35")
+    ),
+    locations = cells_column_labels()
+  ) |>
+  tab_source_note(
+    source_note = md(
+      "Counts include all extracted PDF text, including essays,
+      captions, and other sections. Search terms are illustrative,
+      not a complete geographic classification."
+    )
+  )
+
+# Save page-level evidence for checking the context.
+geographic_page_hits |>
+  filter(mentions > 0) |>
+  select(
+    period, pdf_page, term, mentions, text
+  ) |>
+  write_csv(
+    "data/processed/met_geographic_word_evidence.csv"
+  )
+```
+
+### Interpretation {.unlisted}
+
+Word counts reflect mentions, not artworks. Repetition, publication length, and editorial choices affect the totals.
+
+Matching passages require entry-level review before geographic coding.
+
+## MoMA: Recent Acquisitions, 2020–2026
+
+Recorded acquisition dates identify recent additions. Artwork creation dates are separate.
+
+Results cover the downloaded snapshot. Its 2026 records may represent only part of the year.
+
+### Identify Recent Acquisitions {.unlisted}
+
+```{r}
+#| label: moma-recent-acquisitions
+#| eval: true
+#| code-summary: "Identify MoMA acquisitions dated 2020–2026"
+
+library(tidyverse)
+library(gt)
+
+if (!exists("MOMA_ARTWORKS_RAW")) {
+  MOMA_ARTWORKS_RAW <- read_csv(
+    "data/raw/Artworks.csv",
+    col_types = cols(.default = col_character()),
+    show_col_types = FALSE
+  )
+}
+
+moma_acquisition_records <- MOMA_ARTWORKS_RAW |>
+  mutate(
+    object_id = na_if(str_trim(ObjectID), ""),
+    acquisition_date_raw = na_if(
+      str_squish(DateAcquired), ""
+    ),
+    acquisition_date = lubridate::ymd(
+      acquisition_date_raw,
+      quiet = TRUE
+    ),
+    acquisition_year = lubridate::year(acquisition_date)
+  )
+
+MOMA_RECENT_ACQUISITIONS <- moma_acquisition_records |>
+  filter(
+    !is.na(object_id),
+    between(acquisition_year, 2020, 2026)
+  )
+
+moma_recent_counts <- MOMA_RECENT_ACQUISITIONS |>
+  group_by(acquisition_year) |>
+  summarise(
+    artworks = n_distinct(object_id),
+    .groups = "drop"
+  )
+
+moma_recent_counts |>
+  gt() |>
+  tab_header(
+    title = "MoMA’s Recorded Recent Acquisitions",
+    subtitle = "Distinct artwork IDs by acquisition year"
+  ) |>
+  cols_label(
+    acquisition_year = "Acquisition Year",
+    artworks = "Artworks"
+  ) |>
+  fmt_number(
+    columns = artworks,
+    decimals = 0,
+    use_seps = TRUE
+  ) |>
+  tab_style(
+    style = list(
+      cell_fill(color = "#cfe8d5"),
+      cell_text(weight = "bold", color = "#244a35")
+    ),
+    locations = cells_column_labels()
+  ) |>
+  tab_source_note(
+    source_note = md(
+      "Absent years are not automatically zero.
+      Coverage depends on the downloaded snapshot and usable dates."
+    )
+  )
+```
+
+## MoMA’s Recent Acquisitions: Creators’ National Affiliations
+
+The chart describes recorded nationality among creators represented in 2020–2026 acquisitions. It does not establish artwork origin or birthplace.
+
+Each creator ID counts once across the period.
+
+```{r}
+#| label: moma-recent-nationality-pie
+#| eval: true
+#| code-summary: "Chart nationality among recent-acquisition creators"
+#| fig-width: 10
+#| fig-height: 7
+
+library(tidyverse)
+
+if (!exists("MOMA_ARTWORKS_RAW")) {
+  MOMA_ARTWORKS_RAW <- read_csv(
+    "data/raw/Artworks.csv",
+    col_types = cols(.default = col_character()),
+    show_col_types = FALSE
+  )
+}
+
+if (!exists("MOMA_ARTISTS_RAW")) {
+  MOMA_ARTISTS_RAW <- read_csv(
+    "data/raw/Artists.csv",
+    col_types = cols(.default = col_character()),
+    show_col_types = FALSE
+  )
+}
+
+# Identify distinct creators linked to recent acquisitions.
+recent_creator_ids <- MOMA_ARTWORKS_RAW |>
+  transmute(
+    object_id = na_if(str_trim(ObjectID), ""),
+    acquisition_year = lubridate::year(
+      lubridate::ymd(DateAcquired, quiet = TRUE)
+    ),
+    artist_id = str_extract_all(
+      coalesce(ConstituentID, ""),
+      "[0-9]+"
+    )
+  ) |>
+  filter(
+    !is.na(object_id),
+    between(acquisition_year, 2020, 2026)
+  ) |>
+  unnest_longer(artist_id) |>
+  filter(artist_id != "0") |>
+  distinct(artist_id)
+
+# Preserve recorded labels rather than guessing birth countries.
+nationality_lookup_recent <- MOMA_ARTISTS_RAW |>
+  transmute(
+    artist_id = na_if(str_trim(ConstituentID), ""),
+    nationality_clean = str_to_lower(
+      str_squish(Nationality)
+    )
+  ) |>
+  filter(!is.na(artist_id)) |>
+  mutate(
+    nationality_clean = if_else(
+      is.na(nationality_clean) |
+        nationality_clean %in% c(
+          "", "unknown", "nationality unknown",
+          "not known", "n/a"
+        ),
+      NA_character_,
+      nationality_clean
+    )
+  ) |>
+  distinct() |>
+  group_by(artist_id) |>
+  summarise(
+    labels = list(
+      unique(nationality_clean[!is.na(nationality_clean)])
+    ),
+    .groups = "drop"
+  ) |>
+  mutate(
+    nationality = map_chr(
+      labels,
+      \(x) if (length(x) == 0) {
+        "Unknown / unavailable"
+      } else if (length(x) == 1) {
+        str_to_title(x)
+      } else {
+        "Conflicting labels — review"
+      }
+    )
+  ) |>
+  select(artist_id, nationality)
+
+recent_creator_nationalities <- recent_creator_ids |>
+  left_join(
+    nationality_lookup_recent,
+    by = "artist_id",
+    relationship = "many-to-one"
+  ) |>
+  mutate(
+    nationality = replace_na(
+      nationality,
+      "Unknown / unavailable"
+    )
+  )
+
+# Show the eight largest known labels.
+# Keep unknown and conflicting records separate from "Other".
+special_labels <- c(
+  "Unknown / unavailable",
+  "Conflicting labels — review"
+)
+
+top_nationality_labels <- recent_creator_nationalities |>
+  filter(!nationality %in% special_labels) |>
+  count(nationality, sort = TRUE) |>
+  slice_head(n = 8) |>
+  pull(nationality)
+
+recent_nationality_pie <- recent_creator_nationalities |>
+  mutate(
+    chart_group = case_when(
+      nationality %in% special_labels ~ nationality,
+      nationality %in% top_nationality_labels ~ nationality,
+      TRUE ~ "Other recorded nationalities"
+    )
+  ) |>
+  count(chart_group, name = "creators") |>
+  arrange(desc(creators)) |>
+  mutate(
+    share = creators / sum(creators),
+    chart_group = factor(
+      chart_group,
+      levels = chart_group
+    ),
+    legend_label = paste0(
+      chart_group, " — ",
+      scales::percent(share, accuracy = 0.1)
+    )
+  )
+
+recent_nationality_total <- nrow(
+  recent_creator_nationalities
+)
+
+pie_colors <- setNames(
+  c(
+    "#233B5D", "#7B9CC1", "#719E87", "#D89A45",
+    "#AE7891", "#A5B874", "#5C7A84", "#B98962",
+    "#C8D5E6", "#B7B7B7", "#E1D7CA"
+  )[seq_len(nrow(recent_nationality_pie))],
+  as.character(recent_nationality_pie$chart_group)
+)
+
+if ("Unknown / unavailable" %in% names(pie_colors)) {
+  pie_colors["Unknown / unavailable"] <- "#B7B7B7"
+}
+
+if ("Conflicting labels — review" %in% names(pie_colors)) {
+  pie_colors["Conflicting labels — review"] <- "#E1D7CA"
+}
+
+ggplot(
+  recent_nationality_pie,
+  aes(x = "", y = creators, fill = chart_group)
+) +
+  geom_col(
+    width = 1,
+    color = "white",
+    linewidth = 0.5
+  ) +
+  coord_polar(theta = "y") +
+  scale_fill_manual(
+    values = pie_colors,
+    breaks = levels(recent_nationality_pie$chart_group),
+    labels = recent_nationality_pie$legend_label
+  ) +
+  labs(
+    title = "Whose Work Entered MoMA’s Collection?",
+    subtitle = paste0(
+      "Recorded nationality of ",
+      scales::comma(recent_nationality_total),
+      " distinct creators, acquisitions dated 2020–2026"
+    ),
+    fill = NULL,
+    caption = paste(
+      "Source: MoMA Artworks.csv and Artists.csv.",
+      "\nEach creator ID counts once; includes organizations pending review.",
+      "\nNationality is not artwork origin or birthplace. 2026 may be incomplete."
+    )
+  ) +
+  theme_void(base_size = 12) +
+  theme(
+    plot.title = element_text(
+      face = "bold",
+      color = "#233B5D",
+      size = 18
+    ),
+    legend.position = "right",
+    plot.caption = element_text(hjust = 0)
+  )
+```
+
+The chart covers **`r scales::comma(recent_nationality_total)` distinct creator IDs**. Leading labels appear separately; smaller groups form “Other recorded nationalities.” Missing records remain in the denominator.
+
+## Geographic Representation in Recent Acquisitions, 2020–2026
+
+The Met chart counts selected geographic references; MoMA’s counts creators by nationality. These are separate measures, not comparable percentages.
+
+::: {.columns}
+
+::: {.column width="50%"}
+
+### The Met: Geographic References
+
+```{r}
+#| label: met-side-by-side-pie
+#| eval: true
+#| code-summary: "Show Met geographic-reference pie"
+#| fig-width: 6
+#| fig-height: 6
+
+library(tidyverse)
+
+met_reference_map <- tribble(
+  ~term, ~continent,
+  "Egypt / Egyptian", "Africa",
+  "Nigeria / Nigerian", "Africa",
+  "China / Chinese", "Asia",
+  "India / Indian", "Asia",
+  "Japan / Japanese", "Asia",
+  "France / French", "Europe",
+  "Germany / German", "Europe",
+  "Greece / Greek", "Europe",
+  "Italy / Italian", "Europe",
+  "Mexico / Mexican", "North America",
+  "Brazil / Brazilian", "South America",
+  "Australia / Australian", "Oceania"
+)
+
+if (!exists("geographic_mentions")) {
+  geographic_mentions <- read_csv(
+    "data/processed/met_geographic_word_evidence.csv",
+    show_col_types = FALSE
+  ) |>
+    group_by(period, term) |>
+    summarise(
+      mentions = sum(mentions),
+      .groups = "drop"
+    )
+}
+
+unmapped_reference_terms <- geographic_mentions |>
+  distinct(term) |>
+  anti_join(met_reference_map, by = "term")
+
+if (nrow(unmapped_reference_terms) > 0) {
+  stop("Update the Met reference mapping for additional search terms.")
+}
+
+met_side_pie <- geographic_mentions |>
+  left_join(
+    met_reference_map,
+    by = "term",
+    relationship = "many-to-one"
+  ) |>
+  group_by(continent) |>
+  summarise(
+    mentions = sum(mentions),
+    .groups = "drop"
+  ) |>
+  filter(mentions > 0) |>
+  mutate(
+    share = mentions / sum(mentions),
+    legend_label = paste0(
+      continent, ": ",
+      scales::percent(share, accuracy = 0.1)
+    )
+  )
+
+met_side_colors <- c(
+  "Africa" = "#D89A45",
+  "Asia" = "#719E87",
+  "Europe" = "#233B5D",
+  "North America" = "#7B9CC1",
+  "South America" = "#AE7891",
+  "Oceania" = "#A5B874"
+)
+
+ggplot(
+  met_side_pie,
+  aes(x = "", y = mentions, fill = continent)
+) +
+  geom_col(
+    width = 1,
+    color = "white",
+    linewidth = 0.5
+  ) +
+  coord_polar(theta = "y") +
+  scale_fill_manual(
+    values = met_side_colors,
+    breaks = met_side_pie$continent,
+    labels = met_side_pie$legend_label
+  ) +
+  labs(
+    title = "The Met",
+    subtitle = "Selected geographic word mentions",
+    fill = NULL
+  ) +
+  theme_void(base_size = 11) +
+  theme(
+    plot.title = element_text(
+      face = "bold",
+      color = "#233B5D",
+      size = 20
+    ),
+    legend.position = "bottom",
+    legend.text = element_text(size = 10)
+  ) +
+  guides(
+    fill = guide_legend(ncol = 2)
+  )
+```
+
+**`r scales::comma(sum(met_side_pie$mentions))` mentions** across three publications—not acquisitions. North America’s dictionary includes Mexico but omits the United States and Canada.
+
+:::
+
+::: {.column width="50%"}
+
+### MoMA: Creators’ Nationalities
+
+```{r}
+#| label: moma-side-by-side-pie
+#| eval: true
+#| code-summary: "Show MoMA recent-creator nationality pie"
+#| fig-width: 6
+#| fig-height: 6
+
+# Uses the dataset created in your existing
+# MoMA recent-acquisition nationality section.
+if (!exists("recent_nationality_pie")) {
+  stop(
+    "Run the MoMA recent-acquisition nationality pie section first."
+  )
+}
+
+moma_side_colors <- setNames(
+  c(
+    "#233B5D", "#7B9CC1", "#719E87", "#D89A45",
+    "#AE7891", "#A5B874", "#5C7A84", "#B98962",
+    "#C8D5E6", "#B7B7B7", "#E1D7CA"
+  )[seq_len(nrow(recent_nationality_pie))],
+  as.character(recent_nationality_pie$chart_group)
+)
+
+if ("Unknown / unavailable" %in% names(moma_side_colors)) {
+  moma_side_colors["Unknown / unavailable"] <- "#B7B7B7"
+}
+
+if ("Conflicting labels — review" %in% names(moma_side_colors)) {
+  moma_side_colors["Conflicting labels — review"] <- "#E1D7CA"
+}
+
+ggplot(
+  recent_nationality_pie,
+  aes(x = "", y = creators, fill = chart_group)
+) +
+  geom_col(
+    width = 1,
+    color = "white",
+    linewidth = 0.5
+  ) +
+  coord_polar(theta = "y") +
+  scale_fill_manual(
+    values = moma_side_colors,
+    breaks = as.character(
+      recent_nationality_pie$chart_group
+    ),
+    labels = recent_nationality_pie$legend_label
+  ) +
+  labs(
+    title = "MoMA",
+    subtitle = "Recorded nationality of recent-acquisition creators",
+    fill = NULL
+  ) +
+  theme_void(base_size = 11) +
+  theme(
+    plot.title = element_text(
+      face = "bold",
+      color = "#233B5D",
+      size = 20
+    ),
+    legend.position = "bottom",
+    legend.text = element_text(size = 9)
+  ) +
+  guides(
+    fill = guide_legend(ncol = 2)
+  )
+```
+
+**`r scales::comma(sum(recent_nationality_pie$creators))` distinct creator IDs**, counted once across 2020–2026. Nationality is not birthplace or artwork origin; 2026 may be incomplete.
+
+:::
+
+:::
+
+*Sources: The Met’s Recent Acquisitions publications; MoMA’s Artworks.csv and Artists.csv. Colors identify categories within each chart, not equivalent groups across museums.*
+
+### Check Acquisition-Date Coverage {.unlisted}
+
+```{r}
+#| label: moma-acquisition-date-quality
+#| eval: true
+#| code-summary: "Check missing and unparsed acquisition dates"
+
+moma_acquisition_records |>
+  summarise(
+    total_records = n(),
+    missing_dates = sum(is.na(acquisition_date_raw)),
+    unparsed_dates = sum(
+      !is.na(acquisition_date_raw) &
+        is.na(acquisition_date)
+    ),
+    recent_artworks = n_distinct(
+      object_id[
+        !is.na(object_id) &
+          acquisition_year %in% 2020:2026
+      ]
+    )
+  ) |>
+  pivot_longer(
+    everything(),
+    names_to = "measure",
+    values_to = "count"
+  ) |>
+  gt() |>
+  tab_header(title = "Acquisition-Date Coverage")
+```
+
+### Preview Recent Records {.unlisted}
+
+```{r}
+#| label: moma-recent-acquisition-preview
+#| eval: true
+#| code-summary: "Preview recent MoMA acquisitions"
+
+MOMA_RECENT_ACQUISITIONS |>
+  arrange(desc(acquisition_date)) |>
+  select(
+    ObjectID, Title, Artist,
+    ConstituentID, Nationality,
+    DateAcquired
+  ) |>
+  slice_head(n = 15) |>
+  gt() |>
+  tab_header(
+    title = "Examples of Recent Acquisitions"
+  ) |>
+  tab_options(
+    container.width = "100%",
+    container.overflow.x = TRUE
+  )
+```
+
+The snapshot includes **`r scales::comma(dplyr::n_distinct(MOMA_RECENT_ACQUISITIONS$object_id))`** distinct artwork IDs with usable acquisition dates in 2020–2026. Creator links support nationality analysis and verified birthplace enrichment.
+
+## Do Newly Acquired Works Go on View, or Mostly into Storage?
+
+### What We Can Measure
+
+This section checks recorded display information for acquisitions dated 2020–2026.
+
+The Met’s gallery assignments and MoMA’s `OnView` entries are different measures, presented separately.
+
+Neither dataset establishes exhibition history or storage. Missing display information remains unknown; 2026 may be incomplete.
+
+### Prepare the Two Acquisition Subsets {.unlisted}
+
+```{r}
+#| label: recent-acquisitions-display-preparation
+#| eval: true
+#| code-summary: "Prepare Met and MoMA display analysis"
+
+library(tidyverse)
+library(gt)
+
+if (!exists("MET_RAW")) {
+  MET_RAW <- read_csv(
+    "data/raw/MetObjects.csv",
+    col_types = cols(.default = col_character()),
+    show_col_types = FALSE
+  )
+}
+
+if (!exists("MOMA_ARTWORKS_RAW")) {
+  MOMA_ARTWORKS_RAW <- read_csv(
+    "data/raw/Artworks.csv",
+    col_types = cols(.default = col_character()),
+    show_col_types = FALSE
+  )
+}
+
+# THE MET: accept clear four-digit acquisition years.
+met_visibility_records <- MET_RAW |>
+  transmute(
+    museum = "The Met",
+    object_id = na_if(str_trim(`Object ID`), ""),
+    year_raw = str_trim(AccessionYear),
+    acquisition_year = if_else(
+      str_detect(coalesce(year_raw, ""), "^[0-9]{4}$"),
+      suppressWarnings(as.integer(year_raw)),
+      NA_integer_
+    ),
+    display_raw = str_to_lower(
+      str_squish(`Gallery Number`)
+    ),
+    display_status = case_when(
+      str_detect(
+        coalesce(display_raw, ""),
+        "not on view|not on display"
+      ) ~ "Explicitly recorded not on view",
+      is.na(display_raw) |
+        display_raw %in% c(
+          "", "0", "na", "n/a", "none", "unknown"
+        ) ~ "Unknown / no usable display entry",
+      # Conservative rule: a numeric gallery identifier.
+      str_detect(display_raw, "^[0-9]+[a-z]?$") ~
+        "Gallery assignment recorded",
+      TRUE ~ "Unknown / no usable display entry"
+    )
+  )
+
+# MoMA: use acquisition dates, not artwork creation dates.
+moma_visibility_records <- MOMA_ARTWORKS_RAW |>
+  transmute(
+    museum = "MoMA",
+    object_id = na_if(str_trim(ObjectID), ""),
+    acquisition_year = lubridate::year(
+      lubridate::ymd(DateAcquired, quiet = TRUE)
+    ),
+    display_raw = str_to_lower(str_squish(OnView)),
+    display_status = case_when(
+      str_detect(
+        coalesce(display_raw, ""),
+        "not on view|not on display"
+      ) ~ "Explicitly recorded not on view",
+      display_raw %in% c("false", "no") ~
+        "Explicitly recorded not on view",
+      display_raw %in% c("true", "yes", "on view") ~
+        "On-view location / status recorded",
+      str_detect(
+        coalesce(display_raw, ""),
+        "moma\\s*,\\s*floor\\b"
+      ) ~ "On-view location / status recorded",
+      TRUE ~ "Unknown / no usable display entry"
+    )
+  )
+
+recent_visibility_rows <- bind_rows(
+  met_visibility_records |>
+    select(-year_raw),
+  moma_visibility_records
+) |>
+  filter(
+    !is.na(object_id),
+    between(acquisition_year, 2020, 2026)
+  )
+
+# Collapse duplicate artwork records without choosing conflicting values.
+RECENT_ACQUISITION_VISIBILITY <- recent_visibility_rows |>
+  group_by(museum, object_id) |>
+  summarise(
+    years = list(unique(acquisition_year)),
+    statuses = list(unique(display_status)),
+    .groups = "drop"
+  ) |>
+  mutate(
+    acquisition_year = map_int(
+      years,
+      \(x) if (length(x) == 1) x else NA_integer_
+    ),
+    display_status = map_chr(
+      statuses,
+      \(x) if (length(x) == 1) {
+        x
+      } else {
+        "Conflicting display records — review"
+      }
+    )
+  ) |>
+  select(-years, -statuses)
+
+display_summary <- RECENT_ACQUISITION_VISIBILITY |>
+  count(museum, display_status, name = "artworks") |>
+  group_by(museum) |>
+  mutate(
+    share = artworks / sum(artworks)
+  ) |>
+  ungroup()
+
+show_display_table <- function(museum_name) {
+  display_summary |>
+    filter(museum == museum_name) |>
+    select(-museum) |>
+    gt() |>
+    tab_header(
+      title = paste0(
+        museum_name,
+        ": Display Information for Recent Acquisitions"
+      ),
+      subtitle = "Acquired 2020–2026 in the downloaded snapshot"
+    ) |>
+    cols_label(
+      display_status = "Recorded Display Information",
+      artworks = "Distinct Artworks",
+      share = "Share of Recent Acquisitions"
+    ) |>
+    fmt_number(
+      columns = artworks,
+      decimals = 0,
+      use_seps = TRUE
+    ) |>
+    fmt_percent(
+      columns = share,
+      decimals = 1
+    ) |>
+    tab_style(
+      style = list(
+        cell_fill(color = "#cfe8d5"),
+        cell_text(weight = "bold", color = "#244a35")
+      ),
+      locations = cells_column_labels()
+    )
+}
+```
+
+### The Met: Recorded Gallery Assignments {.unlisted}
+
+```{r}
+#| label: met-recent-acquisitions-display-table
+#| eval: true
+#| code-summary: "Show Met recent-acquisition display results"
+
+show_display_table("The Met")
+```
+
+Gallery assignments require current verification. They do not establish permanent exhibition.
+
+### MoMA: Recorded On-View Status {.unlisted}
+
+```{r}
+#| label: moma-recent-acquisitions-display-table
+#| eval: true
+#| code-summary: "Show MoMA recent-acquisition display results"
+
+show_display_table("MoMA")
+```
+
+MoMA’s floor locations and explicit status values describe the saved snapshot. Blank entries remain unknown.
+
+### Compare the Evidence Available {.unlisted}
+
+```{r}
+#| label: recent-acquisitions-display-chart
+#| eval: true
+#| code-summary: "Chart display evidence separately by museum"
+#| fig-width: 9
+#| fig-height: 6
+
+display_summary |>
+  mutate(
+    chart_status = case_when(
+      display_status %in% c(
+        "Gallery assignment recorded",
+        "On-view location / status recorded"
+      ) ~ "Positive display entry",
+      display_status == "Explicitly recorded not on view" ~
+        "Explicitly not on view",
+      TRUE ~ "Unknown / review"
+    )
+  ) |>
+  group_by(museum, chart_status) |>
+  summarise(
+    artworks = sum(artworks),
+    .groups = "drop"
+  ) |>
+  group_by(museum) |>
+  mutate(share = artworks / sum(artworks)) |>
+  ungroup() |>
+  ggplot(aes(x = "", y = share, fill = chart_status)) +
+  geom_col(width = 0.65, color = "white") +
+  facet_wrap(~ museum) +
+  scale_y_continuous(
+    labels = scales::label_percent(),
+    limits = c(0, 1)
+  ) +
+  scale_fill_manual(
+    values = c(
+      "Positive display entry" = "#233B5D",
+      "Explicitly not on view" = "#D89A45",
+      "Unknown / review" = "#B7B7B7"
+    )
+  ) +
+  labs(
+    title = "What Do the Records Tell Us About Display?",
+    subtitle = "Acquisitions dated 2020–2026; each museum shown separately",
+    x = NULL,
+    y = "Share of Recent Acquisitions",
+    fill = NULL,
+    caption = paste(
+      "Met: gallery assignments. MoMA: recorded on-view status.",
+      "\nUnknown does not mean storage. Snapshot dates may differ."
+    )
+  ) +
+  theme_minimal(base_size = 12) +
+  theme(
+    plot.title = element_text(
+      face = "bold", color = "#233B5D"
+    ),
+    axis.text.x = element_blank(),
+    panel.grid.major.x = element_blank(),
+    legend.position = "bottom"
+  )
+```
+
+### Sean’s Question {.unlisted}
+
+The results measure positive display evidence among each museum’s recorded recent acquisitions.
+
+
+This analysis counts artwork acquisition records. The Met publication study instead covers selected highlights.
+
+## Farah’s Question: What Share of Artists in MoMA’s Recent Acquisitions Are Women?
+
+Creators linked to acquisitions dated 2020–2026 count once per acquisition year, regardless of the number of works acquired.
+
+Gender follows MoMA’s records. Missing values are not male; organizations and other non-person creators require review.
+
+
+### Link Recent Acquisitions to Creator Records {.unlisted}
+
+```{r}
+#| label: moma-recent-gender-preparation
+#| eval: true
+#| code-summary: "Prepare MoMA recent-acquisition gender records"
+
+library(tidyverse)
+library(gt)
+
+if (!exists("MOMA_ARTWORKS_RAW")) {
+  MOMA_ARTWORKS_RAW <- read_csv(
+    "data/raw/Artworks.csv",
+    col_types = cols(.default = col_character()),
+    show_col_types = FALSE
+  )
+}
+
+if (!exists("MOMA_ARTISTS_RAW")) {
+  MOMA_ARTISTS_RAW <- read_csv(
+    "data/raw/Artists.csv",
+    col_types = cols(.default = col_character()),
+    show_col_types = FALSE
+  )
+}
+
+moma_gender_lookup <- MOMA_ARTISTS_RAW |>
+  transmute(
+    artist_id = na_if(str_trim(ConstituentID), ""),
+    artist_name = DisplayName,
+    gender_raw = Gender
+  ) |>
+  filter(!is.na(artist_id)) |>
+  distinct()
+
+if (anyDuplicated(moma_gender_lookup$artist_id) > 0) {
+  stop("Review duplicate artist IDs before continuing.")
+}
+
+moma_recent_gender_links <- MOMA_ARTWORKS_RAW |>
+  transmute(
+    object_id = na_if(str_trim(ObjectID), ""),
+    acquisition_year = lubridate::year(
+      lubridate::ymd(DateAcquired, quiet = TRUE)
+    ),
+    artist_id = str_extract_all(
+      coalesce(ConstituentID, ""),
+      "[0-9]+"
+    )
+  ) |>
+  filter(
+    !is.na(object_id),
+    between(acquisition_year, 2020, 2026)
+  ) |>
+  unnest_longer(artist_id) |>
+  filter(artist_id != "0") |>
+  distinct(acquisition_year, object_id, artist_id)
+
+MOMA_RECENT_GENDER <- moma_recent_gender_links |>
+  distinct(acquisition_year, artist_id) |>
+  left_join(
+    moma_gender_lookup,
+    by = "artist_id",
+    relationship = "many-to-one"
+  ) |>
+  mutate(
+    gender_clean = str_to_lower(
+      str_squish(gender_raw)
+    ),
+    gender_status = case_when(
+      gender_clean %in% c("female", "woman", "women") ~
+        "Woman",
+      gender_clean %in% c("male", "man", "men") ~
+        "Man",
+      is.na(gender_clean) |
+        gender_clean %in% c(
+          "", "unknown", "not known", "n/a", "na"
+        ) ~ "Unknown",
+      TRUE ~ "Other label — review"
+    )
+  )
+```
+
+### Annual Representation of Women {.unlisted}
+
+Two measures show women’s share among all creator IDs and among records labeled women or men. The latter excludes unknown and other labels; coverage matters.
+
+```{r}
+#| label: moma-recent-women-table
+#| eval: true
+#| code-summary: "Calculate annual recorded gender shares"
+
+moma_recent_gender_summary <- MOMA_RECENT_GENDER |>
+  group_by(acquisition_year) |>
+  summarise(
+    creators = n(),
+    women = sum(gender_status == "Woman"),
+    men = sum(gender_status == "Man"),
+    unknown = sum(gender_status == "Unknown"),
+    other_review = sum(gender_status == "Other label — review"),
+    .groups = "drop"
+  ) |>
+  mutate(
+    women_share = women / creators,
+    unknown_share = unknown / creators,
+    women_share_women_men = if_else(
+      women + men > 0,
+      women / (women + men),
+      NA_real_
+    )
+  )
+
+moma_recent_gender_summary |>
+  select(
+    acquisition_year, creators, women, men,
+    unknown, other_review,
+    women_share, women_share_women_men
+  ) |>
+  gt() |>
+  tab_header(
+    title = "Women in MoMA’s Recent Acquisition Records",
+    subtitle = "Distinct creator IDs per acquisition year, 2020–2026"
+  ) |>
+  cols_label(
+    acquisition_year = "Year",
+    creators = "All Creators",
+    women = "Women",
+    men = "Men",
+    unknown = "Unknown",
+    other_review = "Other Labels / Review",
+    women_share = "Women: All Creators",
+    women_share_women_men = "Women: Women + Men"
+  ) |>
+  fmt_number(
+    columns = c(
+      creators, women, men, unknown, other_review
+    ),
+    decimals = 0,
+    use_seps = TRUE
+  ) |>
+  fmt_percent(
+    columns = c(
+      women_share, women_share_women_men
+    ),
+    decimals = 1
+  ) |>
+  sub_missing(missing_text = "—") |>
+  tab_style(
+    style = list(
+      cell_fill(color = "#cfe8d5"),
+      cell_text(weight = "bold", color = "#244a35")
+    ),
+    locations = cells_column_labels()
+  ) |>
+  tab_options(
+    container.width = "100%",
+    container.overflow.x = TRUE
+  ) |>
+  tab_source_note(
+    source_note = md(
+      "Each creator counts once per year. Creators without usable
+      IDs and works without usable acquisition dates are excluded.
+      Absent years are not automatically zero. The 2026 snapshot
+      may be incomplete. Creator records may include organizations."
+    )
+  )
+```
+
+### Chart the Annual Pattern {.unlisted}
+
+```{r}
+#| label: moma-recent-women-chart
+#| eval: true
+#| code-summary: "Chart recorded women and unknown gender shares"
+#| fig-width: 9
+#| fig-height: 5
+
+moma_recent_gender_summary |>
+  select(
+    acquisition_year,
+    women_share,
+    unknown_share
+  ) |>
+  pivot_longer(
+    cols = c(women_share, unknown_share),
+    names_to = "measure",
+    values_to = "share"
+  ) |>
+  mutate(
+    measure = recode(
+      measure,
+      women_share = "Recorded as women",
+      unknown_share = "Gender unknown"
+    )
+  ) |>
+  ggplot(
+    aes(
+      x = acquisition_year,
+      y = share,
+      color = measure,
+      group = measure
+    )
+  ) +
+  geom_line(linewidth = 1.1) +
+  geom_point(size = 3) +
+  scale_color_manual(
+    values = c(
+      "Recorded as women" = "#233B5D",
+      "Gender unknown" = "#D89A45"
+    )
+  ) +
+  scale_y_continuous(
+    labels = scales::label_percent(),
+    limits = c(0, 1)
+  ) +
+  scale_x_continuous(breaks = 2020:2026) +
+  labs(
+    title = "Are Women Gaining Ground in MoMA’s Acquisitions?",
+    subtitle = "Recorded shares among distinct creators acquired each year",
+    x = "Acquisition Year",
+    y = "Share of Creator IDs",
+    color = NULL,
+    caption = paste(
+      "Source: MoMA Artworks.csv and Artists.csv.",
+      "\nUnknown gender is not treated as male; 2026 may be incomplete."
+    )
+  ) +
+  theme_minimal(base_size = 12) +
+  theme(
+    plot.title = element_text(
+      face = "bold",
+      color = "#233B5D"
+    ),
+    legend.position = "top",
+    panel.grid.minor = element_blank()
+  )
+```
+
+### Check Other Gender Labels {.unlisted}
+
+```{r}
+#| label: moma-recent-other-gender-labels
+#| eval: true
+#| code-summary: "Inspect gender labels requiring review"
+
+MOMA_RECENT_GENDER |>
+  filter(gender_status == "Other label — review") |>
+  distinct(artist_id, gender_raw) |>
+  count(gender_raw, name = "creator_ids", sort = TRUE) |>
+  gt() |>
+  tab_header(
+    title = "Additional Recorded Gender Labels"
+  )
+```
+
+### Interpretation {.unlisted}
+
+Annual shares describe recorded representation among creators linked to recent acquisitions.
+
+Post-2020 patterns alone cannot establish acceleration relative to earlier years.
+
+## The Met: Creators Explicitly Recorded as Women in Annual Acquisitions
+
+The planned count includes creators explicitly labeled as women in acquisitions dated 2020–2026. Blank gender remains unknown.
+
+The disabled analysis requires verified API creator IDs, with each creator counted once per acquisition year.
+
+```{r}
+#| label: met-explicit-women-annual-bars
+#| eval: false
+#| code-summary: "Chart creators explicitly recorded as women"
+#| fig-width: 9
+#| fig-height: 6
+
+library(tidyverse)
+
+met_explicit_women_years <- MET_VERIFIED_CREATORS |>
+  transmute(
+    acquisition_year = as.integer(acquisition_year),
+    creator_id = na_if(
+      str_trim(as.character(creator_id)), ""
+    ),
+    gender_clean = str_to_lower(
+      str_squish(gender_raw)
+    )
+  ) |>
+  filter(
+    between(acquisition_year, 2020, 2026),
+    !is.na(creator_id)
+  ) |>
+  group_by(acquisition_year, creator_id) |>
+  summarise(
+    explicit_woman = any(
+      gender_clean %in% c("female", "woman", "women")
+    ),
+    .groups = "drop"
+  ) |>
+  group_by(acquisition_year) |>
+  summarise(
+    all_identified_creators = n(),
+    explicitly_recorded_women = sum(explicit_woman),
+    .groups = "drop"
+  ) |>
+  mutate(
+    recorded_women_share =
+      explicitly_recorded_women / all_identified_creators
+  )
+
+ggplot(
+  met_explicit_women_years,
+  aes(
+    x = factor(acquisition_year),
+    y = explicitly_recorded_women
+  )
+) +
+  geom_col(
+    fill = "#233B5D",
+    width = 0.7
+  ) +
+  geom_text(
+    aes(
+      label = scales::comma(explicitly_recorded_women)
+    ),
+    vjust = -0.4,
+    size = 4
+  ) +
+  scale_y_continuous(
+    labels = scales::label_comma(),
+    expand = expansion(mult = c(0, 0.12))
+  ) +
+  labs(
+    title = "The Met: Creators Explicitly Recorded as Women",
+    subtitle = "Distinct creators represented in each year’s acquisitions",
+    x = "Acquisition Year",
+    y = "Creators Explicitly Labeled as Women",
+    caption = paste(
+      "Blank gender is unknown, not male.",
+      "\nCounts reflect acquisitions and recorded labels; 2026 may be incomplete."
+    )
+  ) +
+  theme_minimal(base_size = 12) +
+  theme(
+    plot.title = element_text(
+      face = "bold",
+      color = "#233B5D"
+    ),
+    panel.grid.major.x = element_blank(),
+    panel.grid.minor = element_blank()
+  )
+```
+
+### Interpretation {.unlisted}
+
+Higher bars indicate more explicitly recorded women, not necessarily a larger share. Acquisition volume and gender-data coverage can also change.
+
+A pre-2020 baseline is needed to test acceleration.
+
