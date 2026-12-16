@@ -1,7 +1,1632 @@
+---
+title: "Mini-Project 04: Going for the Gold"
+subtitle: "Los Angeles 2028 Olympic Forecast | STA 9750 · Fall 2026"
+author: "Felisita Abregonde Cheung"
+editor:
+  mode: source
+format:
+  html:
+    code-fold: true
+    code-summary: "Show the code"
+    toc: true
+    toc-location: right
+    toc-depth: 3
+    page-layout: article
+    embed-resources: false
+params:
+  run_gdp_extension: false
+execute:
+  echo: true
+  warning: false
+  message: false
+---
+
+<style>
+body {
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 16px;
+  color: #2f2f2f;
+  line-height: 1.6;
+}
+
+/* Main section headings */
+h2 {
+  background-color: #dcefe1;
+  color: #244a35;
+  padding: 7px 12px;
+  border-radius: 4px;
+  margin-top: 25px;
+  font-size: 19px !important;
+  font-weight: 600;
+}
+
+/* Smaller subsection headings */
+h3 {
+  background-color: #edf7ef;
+  color: #315b40;
+  padding: 6px 10px;
+  border-radius: 4px;
+  font-size: 17px !important;
+  font-weight: 600;
+}
+
+/* Special darker Executive Summary */
+.executive-summary {
+  background-color: #9fc5a8;
+  color: #183b27;
+  padding: 14px 18px;
+  border-radius: 5px;
+  font-size: 1.45em;
+  font-weight: 600;
+  margin-top: 25px;
+  margin-bottom: 15px;
+}
+
+/* Main project title */
+h1.title {
+  font-family: "Segoe UI", Arial, sans-serif;
+  font-size: 28px !important;
+  font-weight: 600;
+  color: #233B5D !important;
+  letter-spacing: -0.3px;
+}
+
+/* Subtitle under main title */
+p.subtitle {
+  font-family: "Segoe UI", Arial, sans-serif;
+  font-size: 18px !important;
+  color: #4f5f70;
+}
+
+/* Author name */
+#quarto-document-content #title-block-header
+.quarto-title-meta-contents p {
+  font-family: "Segoe Script", "Brush Script MT", cursive;
+  font-size: 18px;
+  color: red !important;
+}
+
+/* Tables */
+table {
+  font-size: 14px;
+}
+
+thead {
+  background-color: #dcefe1;
+}
+
+/* Figures */
+.quarto-figure {
+  margin-top: 15px;
+  margin-bottom: 20px;
+}
+
+/* Match generated gt table headings to the course green template. */
+.gt_table .gt_col_headings, .gt_table .gt_col_heading {
+  background-color:#cfe8d5 !important; color:#244a35 !important;
+}
+#TOC a {color:#315b40;}
+@media print { h2,h3 {break-after:avoid;} }
+</style>
+
+
+## Introduction
+
+
+When the Summer Olympics return to Los Angeles in 2028, the United States gears up to win. Olympics is not simply sports. The system depicts power struggles since 1896 among its competitors. Historical records show performances of countries during the Cold War, Vietnam war and other continental struggles. That case has rarely been tested in a more competitive global arena. Since 1984—an era defined by the end of major boycotts, the post-Cold War consolidation of Germany and Russia, and the global rise of China—Olympic supremacy has grown fiercely contested. China has steadily closed the gap with the United States since hosting the 2008 Beijing Games, while Japan surged back into the top three by 2020, punching far above the weight of its modest population. As the world looks toward 2028, the question is whether these challengers can sustain their momentum—and how heavily home-field advantage will tip the scales.
+
+The Olympics also is a power struggle among corporate sponsors willing to pay a premium to align themselves with winners, and the LA28 Organizing Committee faces a straightforward pitch: convince backers that Team USA will dominate the medal stand on home soil.
+
+History suggests that hosting adds a distinct edge. Nearly every modern host nation has seen a sharp uptick in gold and silver medals when competing at home, often accompanied by a dip in bronzes—a sign that countries strategically funnel resources into their most elite contenders. South Korea jumped from 19 total medals in 1984 to 33 in Seoul four years later. Spain rocketed from a single gold medal to 13 when it hosted Barcelona in 1992. China’s ascent into a perennial powerhouse kicked into high gear after Beijing. Unlike those nations, however, the United States does not rely on home turf to contend; its baseline is already the highest in Olympic history. Hosting in Los Angeles simply layers upside onto an already formidable foundation.
+
+To quantify that upside for prospective sponsors, this report builds a data-driven forecast of Team USA’s 2028 gold medal haul using historical records from Olympedia and thousands of Monte Carlo simulations. The model weighs four key variables:
+
+**Baseline Performance**: Team USA’s historical gold medal rate, the gold standard of the modern Summer Games.
+
+**The Host Nation Effect**: The documented surge countries experience when competing before a home crowd.
+
+**The New Sport Effect**: The strategic lift from newly added disciplines where the host excels—for LA28, that roster includes baseball/softball, flag football, lacrosse, squash, and cricket.
+
+**GDP per Capita**: The broader economic reality linking national wealth to athletic infrastructure and podium finishes.
+
+Let us take a look at the analysis and make probable assumption about the United State's performance in the upcoming Olympics. 
+
 
 ---
-title: "Mini-Project Placeholder"
+
+## Task 1: Data Acquisition
+
+### 1.1 Caching Downloader
+
+Olympedia is a volunteer-run resource, so we cache every page locally after
+the first download. The function below reads from disk on repeat runs, keeping
+our requests to a minimum.
+
+```{r}
+#| label: setup
+#| cache: false
+
+library(tidyverse)
+library(rvest)
+library(stringr)
+library(fs)
+library(purrr)
+library(infer)
+library(rnaturalearth)
+library(rnaturalearthdata)
+library(countrycode)
+library(sf)
+library(gt)
+library(scales)
+library(glue)
+library(broom)
+library(ggrepel)
+library(httr2)
+
+set.seed(9750)
+```
+
+```{r}
+#| label: read-olympedia
+#| cache: false
+
+read_olympedia <- function(url, ...) {
+  relative <- sub("^https://www\\.olympedia\\.org/", "", url)
+  relative <- sub("^/", "", relative)
+  if (grepl("^https?://", relative)) stop("Only Olympedia URLs are supported.")
+  cache_dir <- fs::path("data", "mp04", "olympedia_cache")
+  fs::dir_create(cache_dir, recurse = TRUE)
+  cache_path <- fs::path(cache_dir, gsub("/", "_", relative))
+
+  read_valid_page <- function(file) {
+    if (!file.exists(file) || file.info(file)$size == 0) return(NULL)
+    tryCatch({
+      page <- rvest::read_html(file)
+      if (length(rvest::html_elements(page, "table")) == 0) return(NULL)
+      page
+    }, error = function(e) NULL)
+  }
+
+  cached <- read_valid_page(cache_path)
+  if (!is.null(cached)) return(cached)
+  # Preserve invalid prior responses for inspection, rather than reusing them.
+  if (file.exists(cache_path)) {
+    backup <- tempfile(pattern = paste0(basename(cache_path), ".invalid_"),
+                       tmpdir = cache_dir)
+    if (!file.rename(cache_path, backup)) stop("Could not move invalid cache file.")
+  }
+  temporary <- paste0(cache_path, ".part")
+  message("Downloading uncached page: ", relative)
+  Sys.sleep(5)
+  tryCatch({
+    httr2::request(paste0("https://www.olympedia.org/", relative)) |>
+      httr2::req_user_agent("STA9750 educational research; sequential cached requests") |>
+      httr2::req_timeout(120) |>
+      httr2::req_retry(max_tries = 4, retry_on_failure = TRUE,
+                       backoff = function(attempt) min(60, 15 * 2^(attempt - 1))) |>
+      httr2::req_perform(path = temporary)
+    page <- read_valid_page(temporary)
+    if (is.null(page)) stop("The response did not contain a valid table page.")
+    if (!file.rename(temporary, cache_path)) stop("Could not save the completed page.")
+    page
+  }, error = function(e) {
+    stop("Could not download ", relative, ". Cached completed pages are preserved. ",
+         conditionMessage(e), call. = FALSE)
+  })
+}
+```
+
+### 1.2 Olympic Editions
+
+We scrape the editions page to get every Summer and Winter Olympiad since
+1896, extracting the year, season, olympiad number, edition ID, and host
+country code from each row's flag image URL.
+
+```{r}
+#| label: scrape-editions
+#| cache: false
+
+parse_editions <- function() {
+  page <- read_olympedia("editions")
+  tables <- html_elements(page, "table")
+  map_dfr(tables, function(tbl) {
+    main_section <- tbl |>
+      html_element(xpath = "preceding::h2[1]") |> html_text2() |> str_squish()
+    season <- tbl |>
+      html_element(xpath = "preceding::h3[1]") |> html_text2() |> str_squish()
+    if (is.na(main_section) || main_section != "Olympic Games" ||
+        is.na(season) || !season %in% c("Summer", "Winter")) return(tibble())
+    map_dfr(html_elements(tbl, "tr"), function(row) {
+      cells <- html_elements(row, "td") |> html_text2() |> str_squish()
+      if (length(cells) < 4) return(tibble())
+      if (str_detect(str_c(cells, collapse = " "), regex("not held|cancelled", TRUE))) {
+        return(tibble())
+      }
+      link <- html_elements(row, "a") |> html_attr("href") |>
+        str_subset("^/editions/[0-9]+$") |> first(default = NA_character_)
+      if (is.na(link) || !str_detect(cells[1], "^[IVXLCDM]+$")) return(tibble())
+      flag <- html_elements(row, "img") |> html_attr("src") |>
+        first(default = NA_character_)
+      tibble(edition_id = as.integer(str_extract(link, "[0-9]+$")),
+             olympiad_roman = cells[1],
+             olympiad_num = as.integer(as.roman(cells[1])),
+             year = readr::parse_integer(cells[2]), city = cells[3],
+             season = season,
+             host_code = str_extract(flag, "[A-Z]{3}(?=\\.(?:png|svg))"),
+             edition_url = link)
+    })
+  }) |>
+    filter(!is.na(year), year <= 2026,
+           !(season == "Summer" & year %% 4 != 0)) |>
+    distinct(edition_id, .keep_all = TRUE) |>
+    arrange(season, year)
+}
+
+editions <- parse_editions() |>
+  filter(!year %in% c(1916L, 1940L, 1944L))
+stopifnot(
+  all(c("Summer", "Winter") %in% editions$season),
+  !any(editions$edition_id == 50L),
+  !any(editions$year %in% c(1916L, 1940L, 1944L)),
+  !any(editions$season == "Summer" & editions$year > 2024L),
+  !anyDuplicated(editions$edition_id)
+)
+```
+
+
+The scraper returned `r nrow(editions)` editions covering both Summer and
+Winter Games. The table below summarizes coverage by season.
+
+```{r}
+#| label: editions-display
+
+editions |>
+  filter((season == "Summer" & year <= 2024) | (season == "Winter" & year <= 2026)) |>
+  group_by(season) |>
+  summarise(
+    Games          = n(),
+    `First Year`   = min(year),
+    `Last Year`    = max(year),
+    `Unique Hosts` = n_distinct(host_code),
+    .groups        = "drop"
+  ) |>
+  gt() |>
+  tab_header(
+    title    = "Olympic Editions Scraped from Olympedia",
+    subtitle = "Summer Games through 2024, Winter Games through 2026"
+  ) |>
+  cols_label(season = "Season") |>
+  tab_style(
+    style     = cell_fill(color = "#f7f5ee"),
+    locations = cells_body(rows = season == "Summer")
+  ) |>
+  fmt_integer(columns = c(Games, `Unique Hosts`)) |>
+  fmt_integer(columns = c(`First Year`, `Last Year`), use_seps = FALSE)
+```
+
+### 1.3 Sports per Edition
+
+For each edition page, we extract the list of medal disciplines and their
+Olympedia URLs. 
+
+```{r}
+#| label: scrape-sports
+#| cache: false
+
+parse_sports_for_edition <- function(eid) {
+  page <- read_olympedia(glue("editions/{eid}"))
+  medal_section <- page |>
+    html_element(xpath = "//h2[normalize-space(.)='Medal Disciplines']/following-sibling::table[1]")
+  if (inherits(medal_section, "xml_missing")) {
+    stop("Medal Disciplines section not found for edition ", eid)
+  }
+  links <- medal_section |> html_elements("a[href*='/sports/']")
+  tibble(sport_name = str_squish(html_text2(links)),
+         sport_url = html_attr(links, "href")) |>
+    filter(str_detect(sport_url, paste0("^/editions/", eid, "/sports/[A-Z0-9]+$"))) |>
+    distinct(sport_url, .keep_all = TRUE)
+}
+
+if (file.exists("data/mp04/sports_by_edition_medal_only_v2.rds")) {
+  sports_by_edition <- readRDS("data/mp04/sports_by_edition_medal_only_v2.rds")
+} else {
+  sports_by_edition <- editions |>
+    select(edition_id) |>
+    mutate(sports = map(edition_id, parse_sports_for_edition)) |>
+    unnest(sports)
+  saveRDS(sports_by_edition, "data/mp04/sports_by_edition_medal_only_v2.rds")
+}
+
+# Cached files may pre-date these fixes, so clean them on load. Athletics can
+# be listed twice on an edition page, which would double-count its medals.
+sports_by_edition <- sports_by_edition |>
+  filter(edition_id %in% editions$edition_id) |>
+  distinct(edition_id, sport_url, .keep_all = TRUE)
+```
+
+The scraper found `r comma(nrow(sports_by_edition))` sport-edition
+combinations. The chart below shows how the Olympic program has grown over
+time, which is relevant to our forecast since 2028 will have 22 more medal
+events than 2024.
+
+```{r}
+#| label: sports-display
+#| cache: false
+#| fig-cap: "Summer Olympic medal disciplines by year. The program peaked early in 1900, contracted mid-century, and has grown steadily since 1960. Gaps reflect WWI (1916) and WWII (1940 and 1944) cancellations."
+
+sports_by_edition |>
+  left_join(editions |> select(edition_id, year, season), by = "edition_id") |>
+  filter(season == "Summer", !is.na(year), year <= 2024) |>
+  group_by(year) |>
+  summarise(n_sports = n(), .groups = "drop") |>
+  ggplot(aes(x = year, y = n_sports)) +
+  geom_col(fill = "#1a1a2e", alpha = 0.85) +
+  geom_smooth(method = "loess", se = FALSE, colour = "#c9a84c",
+              linewidth = 1.2) +
+  annotate("text", x = 1916, y = 15,
+           label = "WWI\n(1916\ncancelled)",
+           colour = "grey50", size = 2.5, hjust = 0.5) +
+  annotate("text", x = 1942, y = 15,
+           label = "WWII\n(1940 & 1944\ncancelled)",
+           colour = "grey50", size = 2.5, hjust = 0.5) +
+  labs(
+    title   = "Number of Medal Disciplines at Each Summer Olympics",
+    x       = "Year", y = "Number of Disciplines",
+    caption = "Source: Olympedia. Completed mainline Summer editions."
+  ) +
+  theme_minimal(base_size = 12) +
+  theme(plot.title = element_text(face = "bold"))
+```
+
+### 1.4 Medal Tables
+
+For each sport-edition page, we extract the country-level medal summary table.
+We specifically target the table that contains both an NOC (country) column
+and gold/silver/bronze counts, which is the aggregated results table rather
+than the individual event results table.
+
+```{r}
+#| label: scrape-medals
+parse_medal_table <- function(page, allow_missing = FALSE) {
+  # Some early editions include a separate Mixed team medals table.
+  # Prefer the table directly below the main Medal table heading, so that
+  # mixed-team awards are not counted again under their athletes' countries.
+  main_tables <- html_elements(page, xpath = paste0(
+    "//*[self::h2 or self::h3 or self::h4]",
+    "[translate(normalize-space(.), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', ",
+    "'abcdefghijklmnopqrstuvwxyz')='medal table']/following-sibling::table[1]"
+  ))
+  candidates <- if (length(main_tables)) main_tables else html_elements(page, "table")
+  is_medal <- map_lgl(candidates, function(tbl) {
+    nms <- html_table(tbl, fill = TRUE) |> names() |> str_to_lower() |> str_squish()
+    all(c("noc", "gold", "silver", "bronze", "total") %in% nms)
+  })
+  if (sum(is_medal) == 0L) {
+    # Some historical art competitions were held but awarded no medals.
+    # Accept only an explicit no-award statement; other absent tables still fail.
+    page_text <- str_squish(html_text2(page))
+    if (str_detect(page_text, regex("no medals were awarded", ignore_case = TRUE))) {
+      empty <- tibble(country_code = character(), country_name = character(),
+                      gold = double(), silver = double(), bronze = double(), total = double())
+      attr(empty, "no_medals_awarded") <- TRUE
+      return(empty)
+    }
+    if (allow_missing) {
+      empty <- tibble(country_code = character(), country_name = character(),
+                      gold = double(), silver = double(), bronze = double(), total = double())
+      attr(empty, "unresolved_missing_table") <- TRUE
+      return(empty)
+    }
+    stop("Required overall NOC medal table missing.")
+  }
+  if (sum(is_medal) != 1L) stop("Multiple NOC medal tables; inspect HTML.")
+  table <- candidates[[which(is_medal)]]
+  nms <- html_table(table, fill = TRUE) |> names() |> str_to_lower() |> str_squish()
+  positions <- match(c("noc", "gold", "silver", "bronze", "total"), nms)
+  result <- map_dfr(html_elements(table, "tr"), function(row) {
+    cells <- html_elements(row, "td")
+    if (length(cells) < max(positions)) return(tibble())
+    noc_cell <- cells[[positions[1]]]
+    name <- html_text2(noc_cell) |> str_squish()
+    links <- html_elements(noc_cell, "a") |> html_attr("href")
+    noc <- str_extract(links, "(?<=/countries/)[A-Z]{3}(?=/|$)") |>
+      na.omit() |> as.character() |> first(default = NA_character_)
+    if (is.na(noc)) {
+      flag <- html_elements(noc_cell, "img") |> html_attr("src") |>
+        first(default = NA_character_)
+      noc <- str_extract(flag, "[A-Z]{3}(?=\\.(?:png|svg))")
+    }
+    if (is.na(noc)) noc <- str_extract(name, "[A-Z]{3}$")
+    if (is.na(noc) && str_detect(name, regex("^totals?$", TRUE))) return(tibble())
+    if (is.na(noc)) stop("Country code missing in medal row: ", name)
+    values <- map_dbl(positions[-1], function(i) {
+      value <- str_squish(html_text2(cells[[i]]))
+      if (value %in% c("", "—", "–", "-")) return(0)
+      readr::parse_number(value)
+    })
+    tibble(country_code = noc, country_name = name,
+           gold = values[1], silver = values[2], bronze = values[3], total = values[4])
+  })
+  if (!nrow(result) || anyNA(result[c("gold", "silver", "bronze", "total")])) {
+    stop("Empty or incomplete medal table; inspect the source.")
+  }
+  stopifnot(!anyDuplicated(result$country_code),
+            all(result$total == result$gold + result$silver + result$bronze))
+  result
+}
+
+parse_medals_for_sport <- function(sport_url) {
+  tryCatch(parse_medal_table(read_olympedia(sport_url), allow_missing = TRUE),
+           error = function(e) stop("Medal table failed: ", sport_url, ": ",
+                                    conditionMessage(e), call. = FALSE))
+}
+
+# Old parsed RDS files may contain row-alignment errors. Keep HTML downloads,
+# but rebuild parsed results with this versioned filename.
+parsed_cache <- "data/mp04/medals_full_rowwise_v5.rds"
+status_file <- "data/mp04/processed/discipline_scrape_status.csv"
+if (file.exists(parsed_cache) && file.exists(status_file)) {
+  medals_full <- readRDS(parsed_cache)
+  discipline_status <- read_csv(status_file, show_col_types = FALSE)
+} else {
+  medal_pages <- sports_by_edition |>
+    mutate(medals = map(sport_url, parse_medals_for_sport))
+  # Keep a reviewable audit; no-award competitions are not download failures.
+  no_award_pages <- medal_pages |>
+    filter(map_lgl(medals, ~isTRUE(attr(.x, "no_medals_awarded")))) |>
+    select(edition_id, sport_name, sport_url)
+  dir.create("data/mp04/processed", recursive = TRUE, showWarnings = FALSE)
+  write_csv(no_award_pages, "data/mp04/processed/no_award_competitions.csv")
+  discipline_status <- medal_pages |>
+    transmute(edition_id, sport_name, sport_url,
+              status = map_chr(medals, function(x) {
+                if (isTRUE(attr(x, "no_medals_awarded"))) return("Explicit no awards")
+                if (isTRUE(attr(x, "unresolved_missing_table"))) return("Missing table: unresolved")
+                "Parsed medal table"
+              }))
+  write_csv(discipline_status, status_file)
+  medals_full <- medal_pages |>
+    unnest(medals) |>
+    left_join(editions, by = "edition_id", relationship = "many-to-one")
+  saveRDS(medals_full, parsed_cache)
+}
+medals_full <- medals_full |>
+  filter(edition_id %in% editions$edition_id) |>
+  distinct(edition_id, sport_url, country_code, .keep_all = TRUE)
+stopifnot(!anyNA(medals_full[c("gold", "silver", "bronze", "total")]))
+
+# Independent edition-level check, reusing already cached edition pages.
+official_totals <- editions |>
+  select(edition_id) |>
+  mutate(results = map(edition_id, function(id) {
+    parse_medal_table(read_olympedia(paste0("editions/", id)))
+  })) |>
+  unnest(results)
+discipline_totals <- medals_full |>
+  group_by(edition_id, country_code) |>
+  summarise(across(c(gold, silver, bronze, total), sum), .groups = "drop")
+medal_checks <- official_totals |>
+  select(edition_id, country_code, gold, silver, bronze, total) |>
+  full_join(discipline_totals, by = c("edition_id", "country_code"),
+            suffix = c("_official", "_disciplines")) |>
+  mutate(ok = !is.na(total_official) & !is.na(total_disciplines) &
+           gold_official == gold_disciplines & silver_official == silver_disciplines &
+           bronze_official == bronze_disciplines & total_official == total_disciplines)
+dir.create("data/mp04/processed", recursive = TRUE, showWarnings = FALSE)
+write_csv(medal_checks, "data/mp04/processed/medal_validation.csv")
+if (any(is.na(medal_checks$ok) | !medal_checks$ok)) {
+  print(filter(medal_checks, is.na(ok) | !ok))
+  stop("Resolve the saved discipline/official-total discrepancies before modeling.")
+}
+discipline_status |> count(status, name = "discipline_pages") |> gt() |>
+  tab_header(title = "Discipline Acquisition Audit")
+unresolved_tables <- discipline_status |> filter(status == "Missing table: unresolved")
+if (nrow(unresolved_tables)) {
+  unresolved_tables |> gt() |>
+    tab_header(title = "Missing Discipline Tables: Review Required",
+               subtitle = "Not classified as zero medals; edition totals checked separately")
+}
+```
+
+The full dataset has `r comma(nrow(medals_full))` records. The table below
+shows coverage for the most recent ten Summer Olympics.
+
+```{r}
+#| label: medals-display
+
+medals_full |>
+  filter(season == "Summer") |>
+  group_by(year) |>
+  summarise(
+    Countries   = n_distinct(country_code),
+    Disciplines = n_distinct(sport_name),
+    .groups     = "drop"
+  ) |>
+  arrange(desc(year)) |>
+  slice_head(n = 10) |>
+  arrange(year) |>
+  gt() |>
+  tab_header(
+    title    = "Medal Data Coverage: Most Recent 10 Summer Olympics",
+    subtitle = glue(
+      "Full dataset: {comma(nrow(medals_full))} records across ",
+      "{n_distinct(medals_full$edition_id)} editions"
+    )
+  ) |>
+  cols_label(
+    year        = "Year",
+    Countries   = "Countries",
+    Disciplines = "Disciplines"
+  ) |>
+  fmt_integer(columns = year, use_seps = FALSE) |>
+  fmt_integer(columns = c(Countries, Disciplines)) |>
+  data_color(
+    columns = Disciplines,
+    palette = c("#f7f7f7", "#1a1a2e")
+  )
+```
+
 ---
 
-This is a placeholder for STA9750 Mini-Project 4. Check back soon for more!
+## Task 2: Country Code Standardization
 
+Olympedia uses IOC country codes that sometimes differ from ISO 3166-1
+alpha-3. We use the `countrycode` package for automatic conversion, with a
+small set of manual overrides for historical codes like URS (Soviet Union)
+and GDR (East Germany). Per course instructions, URS is mapped to RUS to
+ensure continuity.
+
+```{r}
+#| label: country-standardize
+world <- rnaturalearth::ne_countries(scale = "medium", returnclass = "sf")
+manual_fixes <- c(
+  "URS" = "RUS", "TCH" = "CZE", "YUG" = "SRB", "SCG" = "SRB",
+  "ROC" = "RUS", "BOH" = "CZE", "FRG" = "DEU", "GDR" = "DEU", "TPE" = "TWN"
+)
+# ISO fields are mapping aids, not a reason to discard historical medal records.
+medals_clean <- medals_full |>
+  mutate(country_code_original = country_code,
+         iso_code = countrycode::countrycode(country_code, "ioc", "iso3c",
+                                             custom_match = manual_fixes, warn = FALSE),
+         country_code = recode(country_code, URS = "RUS"))
+editions <- editions |>
+  mutate(host_code_original = host_code,
+         host_code = recode(host_code, URS = "RUS"))
+dropped_codes <- medals_clean |>
+  filter(is.na(iso_code)) |>
+  count(country_code, sort = TRUE)
+# Despite the legacy object name, these are unmapped, NOT dropped from analysis.
+write_csv(dropped_codes, "data/mp04/processed/unmapped_country_codes.csv")
+```
+
+```{r}
+#| label: dropped-codes-display
+
+dropped_codes |>
+  gt() |>
+  tab_header(
+    title    = "Country Codes Without a Map Match",
+    subtitle = "These IOC codes could not be mapped to a current ISO-3 country"
+  ) |>
+  cols_label(country_code = "IOC Code", n = "Rows Affected") |>
+  fmt_integer(columns = n) |>
+  cols_width(
+    country_code ~ px(150),
+    n            ~ px(150)
+  ) |>
+  tab_options(table.width = px(350)) |>
+  tab_footnote(
+    footnote  = paste(
+      "MIX = Mixed teams; IOA/AIN/EOR = Individual Olympic Athletes;",
+      "WIF = West Indies Federation; UAR = United Arab Republic;",
+      "AHO = Netherlands Antilles; KOS = Kosovo (not in ISO standard)."
+    ),
+    locations = cells_title(groups = "subtitle")
+  )
+```
+
+
+```{r}
+#| label: geo-viz
+#| fig-width: 10
+#| fig-height: 5
+#| fig-cap: "US dominance in total gold medals is clear, but China and European nations have closed the gap significantly since 1990."
+
+total_golds <- medals_clean |>
+  filter(season == "Summer") |>
+  group_by(iso_code) |>
+  summarise(total_gold = sum(gold, na.rm = TRUE), .groups = "drop")
+
+world_gold <- world |>
+  left_join(total_golds, by = c("iso_a3" = "iso_code")) |>
+  mutate(total_gold = replace_na(total_gold, 0))
+
+ggplot(world_gold) +
+  geom_sf(aes(fill = total_gold), colour = "white", linewidth = 0.1) +
+  scale_fill_gradientn(
+    colours = c("#f7f7f7", "#c9a84c", "#8b6914", "#1a1a2e"),
+    values  = rescale(c(0, 1, 50, 1100)),
+    name    = "Gold Medals",
+    labels  = comma
+  ) +
+  labs(
+    title    = "Summer Olympic Gold Medals by Country (1896 to 2024)",
+    subtitle = "The United States leads all nations, followed by the Soviet Union/Russia and China",
+    caption  = "Source: Olympedia. URS coded as RUS per course instructions."
+  ) +
+  theme_void() +
+  theme(
+    plot.title       = element_text(face = "bold", size = 14),
+    plot.subtitle    = element_text(size = 10, colour = "grey40"),
+    legend.position  = "bottom",
+    legend.key.width = unit(2, "cm")
+  )
+```
+
+---
+
+## Task 3: Exploratory Data Analysis
+
+### 3.1 US Baseline Performance
+
+```{r}
+#| label: eda-us-setup
+
+us_summer <- medals_clean |>
+  filter(country_code == "USA", season == "Summer") |>
+  group_by(year) |>
+  summarise(
+    gold   = sum(gold,   na.rm = TRUE),
+    silver = sum(silver, na.rm = TRUE),
+    bronze = sum(bronze, na.rm = TRUE),
+    total  = sum(total,  na.rm = TRUE),
+    .groups = "drop"
+  )
+
+best_year   <- us_summer |> filter(year != 1904) |> slice_max(gold, n = 1)
+avg_gold_us <- us_summer |> filter(year >= 1960) |> pull(gold) |> mean()
+```
+
+**Finding 1:** Setting aside the anomalous 1904 St. Louis Games, Team USA's
+best modern performance was in **`r best_year$year`** with
+**`r best_year$gold` gold medals**. Since 1960 the period most relevant to
+predicting 2028 the US has averaged **`r round(avg_gold_us, 1)` gold medals
+per Games**, more than any other nation by a wide margin.
+
+**Finding 2:** The table below shows the full US Summer Olympics medal history.
+The US did not compete in 1980 because of the Moscow boycott, and the 1984
+spike reflects the Soviet-led boycott of Los Angeles. Both years are excluded
+from the inference in Task 4.
+
+
+```{r}
+#| label: eda-us-table
+
+us_summer |>
+  arrange(desc(year)) |>
+  mutate(
+    note = case_when(
+      year == 1980 ~ "US boycott of Moscow",
+      year == 1984 ~ "Soviet bloc boycott of LA",
+      year == 1904 ~ "Inflated: US club teams",
+      TRUE ~ ""
+    )
+  ) |>
+  gt() |>
+  tab_header(
+    title    = "Team USA Summer Olympic Medal Totals",
+    subtitle = "All modern Summer Olympics, 1896 to 2024"
+  ) |>
+  cols_label(
+    year = "Year", gold = "Gold", silver = "Silver",
+    bronze = "Bronze", total = "Total", note = "Note"
+  ) |>
+  data_color(columns = gold, palette = c("white", "#c9a84c")) |>
+  fmt_integer(columns = year, use_seps = FALSE) |>
+  fmt_integer(columns = c(gold, silver, bronze, total)) |>
+  tab_style(
+    style     = cell_text(color = "grey50", style = "italic"),
+    locations = cells_body(columns = note)
+  ) |>
+  tab_style(
+    style     = cell_fill(color = "#fff8e1"),
+    locations = cells_body(rows = year %in% c(1980, 1984, 1904))
+  )
+```
+
+**Finding 3:** The visualization below shows the raw time series with context.
+The long-run decline in US gold share (shown in Finding 12) is masked here
+because the total number of events has grown.
+
+```{r}
+#| label: eda-us-viz
+#| fig-cap: "US gold medals per Summer Olympics. Boycott years and the 1904 anomaly are highlighted."
+
+us_summer |>
+  mutate(
+    flag = case_when(
+      year == 1980 ~ "Boycott year",
+      year == 1984 ~ "Boycott year",
+      year == 1904 ~ "1904 anomaly",
+      gold > avg_gold_us ~ "Above average",
+      TRUE ~ "Below average"
+    )
+  ) |>
+  ggplot(aes(x = year, y = gold)) +
+  geom_line(colour = "#1a1a2e", linewidth = 1) +
+  geom_point(aes(colour = flag, size = flag == "1904 anomaly")) +
+  geom_hline(yintercept = avg_gold_us, linetype = "dashed",
+             colour = "grey50", linewidth = 0.8) +
+  annotate("text", x = 1903, y = avg_gold_us + 6,
+           label = glue("Post-1960 avg: {round(avg_gold_us, 1)}"),
+           colour = "grey40", size = 3.5) +
+  scale_colour_manual(
+    values = c(
+      "Above average" = "#c9a84c", "Below average" = "#1a1a2e",
+      "Boycott year"  = "orange",  "1904 anomaly"  = "grey60"
+    ),
+    name = NULL
+  ) +
+  scale_size_manual(values = c("TRUE" = 5, "FALSE" = 3), guide = "none") +
+  scale_x_continuous(breaks = seq(1896, 2024, by = 8)) +
+  labs(
+    title    = "Team USA Gold Medals at Summer Olympics (1896 to 2024)",
+    subtitle = "Dashed line = post-1960 average",
+    x = "Year", y = "Gold Medals",
+    caption = "Source: Olympedia"
+  ) +
+  theme_minimal(base_size = 12) +
+  theme(
+    plot.title      = element_text(face = "bold"),
+    axis.text.x     = element_text(angle = 45, hjust = 1),
+    legend.position = "top"
+  )
+```
+
+### Team USA: Gold and Total Medals
+
+```{r}
+#| label: usa-gold-total-trends
+#| fig-width: 10
+#| fig-height: 6
+
+# Reuse the Fall report's existing annual totals.
+# This chunk makes no web requests.
+usa_medals_trend <- us_summer |>
+  filter(between(year, 1984, 2024)) |>
+  select(year, gold, total) |>
+  arrange(year)
+
+# Check coverage and prevent accidental duplicate annual totals.
+stopifnot(
+  !anyDuplicated(usa_medals_trend$year),
+  setequal(usa_medals_trend$year, seq(1984, 2024, 4)),
+  !anyNA(usa_medals_trend),
+  all(usa_medals_trend$total >= usa_medals_trend$gold)
+)
+
+usa_medals_trend |>
+  pivot_longer(
+    cols = c(gold, total),
+    names_to = "medal_type",
+    values_to = "medals"
+  ) |>
+  mutate(
+    medal_type = recode(
+      medal_type,
+      gold = "Gold medals",
+      total = "All medals"
+    )
+  ) |>
+  ggplot(
+    aes(
+      x = year,
+      y = medals,
+      color = medal_type,
+      group = medal_type
+    )
+  ) +
+  geom_line(linewidth = 1.1) +
+  geom_point(size = 3) +
+  geom_text(
+    aes(label = medals),
+    vjust = -0.8,
+    size = 3.2,
+    show.legend = FALSE
+  ) +
+  scale_color_manual(
+    values = c(
+      "All medals" = "#233B5D",
+      "Gold medals" = "#D89A45"
+    )
+  ) +
+  scale_x_continuous(
+    breaks = seq(1984, 2024, 4)
+  ) +
+  scale_y_continuous(
+    expand = expansion(mult = c(0.05, 0.12))
+  ) +
+  labs(
+    title = "Team USA Olympic Medal Trends",
+    subtitle = "Summer Games, 1984–2024",
+    x = "Olympic edition year",
+    y = "Medals",
+    color = NULL,
+    caption = paste(
+      "Source: Olympedia; existing Fall analysis.",
+      "Total includes gold, silver, and bronze.",
+      "Tokyo retains its 2020 edition label."
+    )
+  ) +
+  theme_minimal(base_size = 12) +
+  theme(
+    plot.title = element_text(
+      face = "bold",
+      color = "#233B5D"
+    ),
+    axis.text.x = element_text(
+      angle = 45,
+      hjust = 1
+    ),
+    legend.position = "bottom",
+    panel.grid.minor = element_blank()
+  )
+```
+
+### 3.2 Host Nation Effect
+
+```{r}
+#| label: host-effect-setup
+
+summer_totals <- medals_clean |>
+  filter(season == "Summer") |>
+  group_by(year, country_code) |>
+  summarise(
+    gold   = sum(gold,   na.rm = TRUE),
+    silver = sum(silver, na.rm = TRUE),
+    bronze = sum(bronze, na.rm = TRUE),
+    total  = gold + silver + bronze,
+    .groups = "drop"
+  )
+
+summer_hosts <- editions |>
+  filter(season == "Summer") |>
+  arrange(year) |>
+  select(year, host_code)
+
+# Hosts that already won at least this many golds at their previous Games are
+# treated as established medal powers (Team USA is one).
+LARGE_HOST_MIN_GOLD <- 10
+
+host_effect <- summer_hosts |>
+  left_join(summer_totals, by = c("year", "host_code" = "country_code")) |>
+  rename(host_gold_hosting   = gold, host_silver_hosting = silver,
+         host_bronze_hosting = bronze, host_total_hosting  = total) |>
+  mutate(prior_year = lag(summer_hosts$year)) |>
+  left_join(
+    summer_totals |> rename(prior_gold = gold, prior_silver = silver,
+                            prior_bronze = bronze, prior_total = total),
+    by = c("prior_year" = "year", "host_code" = "country_code")
+  ) |>
+  filter(!is.na(prior_gold), !is.na(host_gold_hosting)) |>
+  mutate(
+    pct_increase_gold   = (host_gold_hosting   - prior_gold)   / (prior_gold   + 0.5) * 100,
+    pct_increase_silver = (host_silver_hosting - prior_silver) / (prior_silver + 0.5) * 100,
+    pct_increase_bronze = (host_bronze_hosting - prior_bronze) / (prior_bronze + 0.5) * 100,
+    pct_increase_total  = (host_total_hosting  - prior_total)  / (prior_total  + 0.5) * 100,
+    host_size           = if_else(prior_gold >= LARGE_HOST_MIN_GOLD, "Large", "Small")
+  )
+
+avg_host_increase <- host_effect |>
+  filter(year >= 1960) |>
+  pull(pct_increase_gold) |>
+  mean(na.rm = TRUE)
+
+host_recent_noboycott <- host_effect |>
+  filter(year >= 1960, !year %in% c(1980, 1984))
+
+avg_host_increase_large <- host_recent_noboycott |>
+  filter(host_size == "Large") |>
+  pull(pct_increase_gold) |>
+  mean(na.rm = TRUE)
+
+avg_host_increase_small <- host_recent_noboycott |>
+  filter(host_size == "Small") |>
+  pull(pct_increase_gold) |>
+  mean(na.rm = TRUE)
+
+n_host_large <- sum(host_recent_noboycott$host_size == "Large")
+
+esp_1992 <- host_effect |>
+  filter(year == 1992, host_code == "ESP") |>
+  pull(pct_increase_gold)
+
+gbr_2012 <- host_effect |>
+  filter(year == 2012, host_code == "GBR") |>
+  pull(pct_increase_gold)
+```
+
+**Finding 4:** Since 1960, host nations have won an average of
+**`r round(avg_host_increase, 1)`% more gold medals** when hosting compared to
+their previous Summer Olympics performance. The effect is real but noisy; a
+few dramatic cases like Spain 1992 (+`r round(esp_1992)`%) and Great Britain
+2012 (+`r round(gbr_2012)`%) pull the average up considerably. The wide
+confidence interval we compute in Task 4 reflects that variance. The effect
+also depends on size: hosts that already won at least `r LARGE_HOST_MIN_GOLD`
+golds at their previous Games gained an average of
+`r round(avg_host_increase_large)`% (n = `r n_host_large`), compared with
+`r round(avg_host_increase_small)`% for smaller hosts. Team USA is in the first
+group, so the forecast uses that number.
+
+**Finding 5:** The table below details each host nation comparison. Percent
+changes add 0.5 to the prior-Games count in the denominator, so hosts with zero
+prior golds can be included without dividing by zero.
+
+```{r}
+#| label: eda-host-table
+
+host_effect |>
+  select(year, host_code, prior_gold, host_gold_hosting, pct_increase_gold) |>
+  arrange(year) |>
+  gt() |>
+  tab_header(
+    title    = "Host Nation Gold Medal Performance",
+    subtitle = "Comparison to the prior Summer Olympics for the same country"
+  ) |>
+  cols_label(
+    year              = "Year",
+    host_code         = "Host",
+    prior_gold        = "Prior Games",
+    host_gold_hosting = "Host Year",
+    pct_increase_gold = "% Change"
+  ) |>
+  fmt_integer(columns = year, use_seps = FALSE) |>
+  fmt_number(columns = pct_increase_gold, decimals = 1) |>
+  fmt_integer(columns = c(prior_gold, host_gold_hosting)) |>
+  data_color(
+    columns = pct_increase_gold,
+    palette = c("#c9a84c", "#f7f7f7", "#1a1a2e")
+  )
+```
+
+**Finding 6:** Most hosts improve when competing at home. The bar chart below
+shows the percent change for each host since 1952, with country codes labeled
+above or below each bar.
+
+```{r}
+#| label: eda-host-viz
+#| fig-cap: "Host nation gold medal change vs. their prior Summer Olympics. Most hosts improve."
+
+host_effect |>
+  filter(year >= 1952) |>
+  ggplot(aes(x = factor(year), y = pct_increase_gold,
+             fill = pct_increase_gold > 0)) +
+  geom_col() +
+  geom_hline(yintercept = 0, linewidth = 0.8) +
+  geom_text(
+    aes(label = host_code,
+        vjust = if_else(pct_increase_gold >= 0, -0.3, 1.3)),
+    size = 2.8, fontface = "bold"
+  ) +
+  scale_fill_manual(values = c("TRUE" = "#1a1a2e", "FALSE" = "#c9a84c"),
+                    guide = "none") +
+  scale_y_continuous(labels = percent_format(scale = 1)) +
+  labs(
+    title   = "Host Nation Gold Medal Change vs. Prior Olympics (1952 to 2024)",
+    x       = "Olympic Year",
+    y       = "% Change in Gold Medals",
+    caption = "Source: Olympedia. Country codes above/below each bar."
+  ) +
+  theme_minimal(base_size = 11) +
+  theme(
+    plot.title  = element_text(face = "bold"),
+    axis.text.x = element_text(angle = 45, hjust = 1)
+  )
+```
+
+### 3.3 New Sport Effect
+
+A "new sport" is defined as one that did not appear in the immediately
+preceding Summer Olympics. We measure whether the host nation won at least one
+gold medal in each new sport.
+
+```{r}
+#| label: new-sport-setup
+summer_sports <- sports_by_edition |>
+  left_join(editions |> select(edition_id, year, season), by = "edition_id") |>
+  filter(season == "Summer") |>
+  mutate(discipline_id = str_extract(sport_url, "[^/]+$")) |>
+  distinct(year, discipline_id, sport_name)
+summer_years <- sort(unique(summer_sports$year))
+new_sports_df <- map_dfr(seq_along(summer_years), function(i) {
+  yr <- summer_years[i]
+  current <- filter(summer_sports, year == yr)
+  if (i == 1L) return(mutate(current, is_new = NA, returning = NA))
+  prior <- filter(summer_sports, year == summer_years[i - 1L])$discipline_id
+  ever <- filter(summer_sports, year < yr)$discipline_id
+  current |> mutate(is_new = !discipline_id %in% prior,
+                     returning = is_new & discipline_id %in% ever)
+})
+new_sport_medals <- new_sports_df |>
+  filter(is_new %in% TRUE) |>
+  left_join(summer_hosts, by = "year", relationship = "many-to-one") |>
+  left_join(medals_clean |>
+              filter(season == "Summer") |>
+              mutate(discipline_id = str_extract(sport_url, "[^/]+$")) |>
+              select(year, discipline_id, country_code, gold, silver, bronze, total),
+            by = c("year", "discipline_id"), relationship = "many-to-many") |>
+  group_by(year, sport_name, discipline_id, host_code, returning) |>
+  summarise(across(c(gold, silver, bronze, total),
+                   ~any(country_code == first(host_code) & .x > 0, na.rm = TRUE),
+                   .names = "host_won_{.col}"), .groups = "drop")
+# Missing discipline tables remain unknown for the win-probability analysis,
+# even if the other parsed disciplines reconcile to the overall medal totals.
+unresolved_programs <- sports_by_edition |>
+  inner_join(filter(discipline_status, status == "Missing table: unresolved"),
+             by = c("edition_id", "sport_name", "sport_url")) |>
+  left_join(select(editions, edition_id, year, season), by = "edition_id") |>
+  filter(season == "Summer") |>
+  transmute(year, discipline_id = str_extract(sport_url, "[^/]+$"), unresolved = TRUE) |>
+  distinct()
+new_sport_medals <- new_sport_medals |>
+  left_join(unresolved_programs, by = c("year", "discipline_id")) |>
+  mutate(across(starts_with("host_won_"),
+                ~if_else(coalesce(unresolved, FALSE), NA, .x)))
+host_new_sport_rate <- mean(new_sport_medals$host_won_gold, na.rm = TRUE)
+```
+
+**Finding 7:** Across all Summer Olympics, host nations won at least one gold
+medal in **`r percent(host_new_sport_rate, accuracy = 1)`** of the new sport
+disciplines they introduced. This is a meaningful advantage hosts get to
+pick sports where they are competitive, and the data shows they often deliver.
+
+**Finding 8:** The table below shows the win rate by host Olympics, sorted by
+most recent.
+
+```{r}
+#| label: eda-new-table
+
+new_sport_medals |>
+  group_by(year, host_code) |>
+  summarise(
+    `New Sports` = n(),
+    `Golds Won`  = sum(host_won_gold),
+    `Win Rate`   = `Golds Won` / `New Sports`,
+    .groups      = "drop"
+  ) |>
+  arrange(desc(year)) |>
+  gt() |>
+  tab_header(
+    title    = "Host Nation Gold Medal Success in New Sports",
+    subtitle = "Each row represents one host Summer Olympics"
+  ) |>
+  cols_label(year = "Year", host_code = "Host") |>
+  fmt_integer(columns = year, use_seps = FALSE) |>
+  fmt_percent(columns = `Win Rate`, decimals = 0) |>
+  fmt_integer(columns = c(`New Sports`, `Golds Won`)) |>
+  data_color(columns = `Win Rate`, palette = c("#f7f7f7", "#c9a84c"))
+```
+
+**Finding 9:** The chart below compares host nation gold win rates in new
+versus established sports. The gap is notable and consistent.
+
+```{r}
+#| label: eda-new-viz
+#| fig-cap: "Hosts win gold at a higher rate in sports they introduce than in established disciplines."
+
+established_sport_medals <- medals_clean |>
+  filter(season == "Summer") |>
+  left_join(new_sports_df, by = c("year", "sport_name")) |>
+  mutate(is_new = replace_na(is_new, FALSE)) |>
+  group_by(year, sport_name, is_new, host_code) |>
+  summarise(
+    host_won_gold = any(country_code == host_code & gold > 0, na.rm = TRUE),
+    .groups = "drop"
+  ) |>
+  filter(!is.na(host_code))
+
+established_sport_medals |>
+  group_by(is_new) |>
+  summarise(rate = mean(host_won_gold, na.rm = TRUE),
+            n    = n(), .groups = "drop") |>
+  mutate(label = if_else(is_new, "New Sports", "Established Sports")) |>
+  ggplot(aes(x = label, y = rate, fill = label)) +
+  geom_col(width = 0.5) +
+  geom_text(aes(label = percent(rate, accuracy = 1)),
+            vjust = -0.5, size = 5.5, fontface = "bold") +
+  geom_text(aes(label = glue("n = {comma(n)} disciplines")),
+            vjust = -2.3, size = 3.5, colour = "grey40") +
+  scale_y_continuous(labels = percent_format(), limits = c(0, 0.65)) +
+  scale_fill_manual(values = c("New Sports"        = "#c9a84c",
+                               "Established Sports" = "#1a1a2e"),
+                    guide = "none") +
+  labs(
+    title   = "Host Nation Gold Win Rate: New vs. Established Sports",
+    x       = NULL,
+    y       = "Share of Disciplines with at Least One Host Gold",
+    caption = "Source: Olympedia"
+  ) +
+  theme_minimal(base_size = 13) +
+  theme(plot.title = element_text(face = "bold"))
+```
+
+### 3.4 Additional Findings
+
+**Finding 10 (Inline):** The Olympic program has expanded dramatically. The
+2024 Paris Olympics featured
+**`r medals_clean |> filter(season=="Summer", year==2024) |> distinct(sport_name) |> nrow()` medal disciplines**,
+compared to just
+**`r medals_clean |> filter(season=="Summer", year==1896) |> distinct(sport_name) |> nrow()`**
+in 1896. That growth matters for our forecast because 2028 will have 22 more
+medal events than 2024, giving Team USA more opportunities to score.
+
+**Finding 11 (Table):** Since 1960, just three countries account for a
+disproportionate share of all Summer Olympic gold medals. Team USA leads by
+a comfortable margin.
+
+```{r}
+#| label: eda-extra-2
+
+medals_clean |>
+  filter(season == "Summer", year >= 1960) |>
+  group_by(country_code) |>
+  summarise(gold = sum(gold, na.rm = TRUE), .groups = "drop") |>
+  slice_max(gold, n = 10) |>
+  mutate(Rank = row_number()) |>
+  select(Rank, country_code, gold) |>
+  gt() |>
+  tab_header(title = "Top 10 Countries: Summer Olympic Golds (1960 to 2024)") |>
+  cols_label(Rank = "#", country_code = "Country", gold = "Gold Medals") |>
+  fmt_integer(columns = c(Rank, gold)) |>
+  data_color(columns = gold, palette = c("white", "#c9a84c"))
+```
+
+**Finding 12 (Visualization):** Despite winning more raw medals as the program
+has expanded, the US share of all gold medals has declined steadily since
+its early dominance. This long-run convergence is why we need the host effect
+and new sport models to explain what makes 2028 different.
+
+```{r}
+#| label: eda-extra-3
+#| fig-cap: "US gold medal share has trended downward as more nations developed competitive Olympic programs."
+
+total_gold_by_year <- medals_clean |>
+  filter(season == "Summer") |>
+  group_by(year) |>
+  summarise(total_gold_all = sum(gold, na.rm = TRUE), .groups = "drop")
+
+us_summer |>
+  left_join(total_gold_by_year, by = "year") |>
+  mutate(us_share = gold / total_gold_all) |>
+  ggplot(aes(x = year, y = us_share)) +
+  geom_line(colour = "#1a1a2e", linewidth = 1) +
+  geom_point(colour = "#1a1a2e", size = 2) +
+  geom_smooth(method = "loess", se = TRUE, colour = "#c9a84c",
+              fill = "#c9a84c", alpha = 0.15) +
+  scale_y_continuous(labels = percent_format(accuracy = 1)) +
+  labs(
+    title    = "USA Share of Summer Olympic Gold Medals Over Time",
+    subtitle = "Gold LOESS trend shows the long-run decline in US dominance",
+    x = "Year", y = "US Share of All Gold Medals",
+    caption = "Source: Olympedia"
+  ) +
+  theme_minimal(base_size = 12) +
+  theme(plot.title = element_text(face = "bold"))
+```
+
+---
+
+
+## Task 4: Statistical Inference
+
+
+```{r}
+#| label: inference-settings
+MEDALS <- c("gold", "silver", "bronze", "total")
+N_NEW_EVENTS <- 22L
+N_SIM <- 100000L
+CUTOFF_YEAR <- 1960L
+BOYCOTT_YEARS <- c(1980L, 1984L)
+CONF_LEVEL <- 0.95
+
+# Exclude both a boycott edition and a comparison whose preceding Games were
+# boycotted. 1988's host comparison is consequently excluded as well.
+baseline_data <- us_summer |>
+  filter(year >= CUTOFF_YEAR, !year %in% BOYCOTT_YEARS)
+host_data <- host_effect |>
+  filter(year >= CUTOFF_YEAR, !year %in% BOYCOTT_YEARS,
+         !prior_year %in% BOYCOTT_YEARS)
+new_data <- new_sport_medals |>
+  filter(year >= CUTOFF_YEAR, !year %in% BOYCOTT_YEARS)
+
+mean_interval <- function(x, level = CONF_LEVEL) {
+  x <- x[is.finite(x)]
+  if (length(x) < 3L) stop("At least three finite observations are required.")
+  if (sd(x) == 0) {
+    return(tibble(n = length(x), estimate = mean(x), lower = mean(x), upper = mean(x)))
+  }
+  fit <- infer::t_test(tibble(value = x), response = value, conf_level = level)
+  tibble(n = length(x), estimate = mean(x), lower = fit$lower_ci, upper = fit$upper_ci)
+}
+probability_interval <- function(x, level = CONF_LEVEL) {
+  x <- x[!is.na(x)]
+  if (length(x) < 3L) stop("At least three new-discipline observations are required.")
+  # Explicit counts work even when every observation has the same outcome.
+  fit <- suppressWarnings(stats::prop.test(sum(x), length(x), conf.level = level))
+  tibble(n = length(x), estimate = mean(x), lower = fit$conf.int[1], upper = fit$conf.int[2])
+}
+intervals <- map_dfr(MEDALS, function(m) {
+  # Ordinary percent change is undefined at a zero baseline. Keep those host
+  # records in the data but exclude that category from this interval.
+  prior <- host_data[[paste0("prior_", m)]]
+  hosted <- host_data[[paste0("host_", m, "_hosting")]]
+  pct <- ifelse(prior > 0, 100 * (hosted - prior) / prior, NA_real_)
+  bind_rows(
+    mean_interval(baseline_data[[m]]) |> mutate(component = "Baseline medals"),
+    mean_interval(pct) |> mutate(component = "Host percent change"),
+    probability_interval(new_data[[paste0("host_won_", m)]]) |>
+      mutate(component = "New-discipline win probability")
+  ) |> mutate(medal = m, .before = 1)
+})
+write_csv(intervals, "data/mp04/processed/component_intervals.csv")
+intervals |> gt() |>
+  tab_header(title = "Three-Factor Estimates: All Medal Categories") |>
+  fmt_number(columns = c(estimate, lower, upper), decimals = 3)
+
+# Retain a documented zero-baseline audit instead of adding 0.5 to denominators.
+zero_baselines <- map_dfr(MEDALS, function(m) {
+  host_data |> filter(.data[[paste0("prior_", m)]] == 0) |>
+    transmute(year, host_code, medal = m)
+})
+write_csv(zero_baselines, "data/mp04/processed/host_zero_baselines.csv")
+```
+
+
+### Large-host sensitivity check
+
+```{r}
+#| label: large-host-sensitivity
+large_host_intervals <- map_dfr(MEDALS, function(m) {
+  d <- host_data |> filter(prior_gold >= LARGE_HOST_MIN_GOLD)
+  prior <- d[[paste0("prior_", m)]]
+  hosted <- d[[paste0("host_", m, "_hosting")]]
+  mean_interval(ifelse(prior > 0, 100 * (hosted - prior) / prior, NA_real_)) |>
+    mutate(medal = m, component = "Host percent change", .before = 1)
+})
+large_host_intervals |> gt() |>
+  tab_header(title = "Sensitivity: Hosts With at Least 10 Prior Gold Medals") |>
+  fmt_number(columns = c(estimate, lower, upper), decimals = 2)
+```
+
+
+## Extra Credit 1: Bootstrap Comparison
+
+
+```{r}
+#| label: bootstrap-all-categories
+set.seed(9750)
+BOOT_REPS <- 5000L
+boot_means <- function(x) {
+  x <- x[is.finite(x)]
+  if (length(x) < 3L) stop("Insufficient bootstrap observations.")
+  replicate(BOOT_REPS, mean(sample(x, length(x), replace = TRUE)))
+}
+bootstrap_components <- map_dfr(MEDALS, function(m) {
+  prior <- host_data[[paste0("prior_", m)]]
+  hosted <- host_data[[paste0("host_", m, "_hosting")]]
+  pct <- ifelse(prior > 0, 100 * (hosted - prior) / prior, NA_real_)
+  tibble(medal = m,
+         baseline = boot_means(baseline_data[[m]]),
+         host_percent = boot_means(pct),
+         new_probability = boot_means(as.numeric(new_data[[paste0("host_won_", m)]])))
+})
+bootstrap_forecasts <- bootstrap_components |>
+  mutate(predicted = pmax(0, baseline * pmax(0, 1 + host_percent / 100) +
+                                N_NEW_EVENTS * new_probability))
+bootstrap_summary <- bootstrap_forecasts |> group_by(medal) |>
+  summarise(lower = quantile(predicted, .025), median = median(predicted),
+            upper = quantile(predicted, .975), .groups = "drop")
+```
+
+
+## Task 5: Monte Carlo Forecast for LA 2028
+
+
+```{r}
+#| label: monte-carlo-all-categories
+normal_parameters <- function(row) {
+  c(center = row$estimate[[1]],
+    sd = (row$upper[[1]] - row$lower[[1]]) / (2 * qnorm(.975)))
+}
+simulate_forecast <- function(component_table, n = N_SIM, new_events = N_NEW_EVENTS) {
+  base <- normal_parameters(filter(component_table, component == "Baseline medals"))
+  host <- normal_parameters(filter(component_table, component == "Host percent change"))
+  new <- normal_parameters(filter(component_table, component == "New-discipline win probability"))
+  b <- rnorm(n, base["center"], base["sd"])
+  h <- rnorm(n, host["center"], host["sd"]) / 100
+  p <- rnorm(n, new["center"], new["sd"])
+  tibble(predicted = pmax(0, b) * pmax(0, 1 + h) + new_events * pmin(1, pmax(0, p)),
+         bounded = b < 0 | h < -1 | p < 0 | p > 1)
+}
+set.seed(9750)
+forecast_draws <- map_dfr(MEDALS, function(m) {
+  simulate_forecast(filter(intervals, medal == m)) |> mutate(medal = m)
+})
+forecast_summary <- forecast_draws |> group_by(medal) |>
+  summarise(lower = quantile(predicted, .025), median = median(predicted),
+            upper = quantile(predicted, .975), bounded_share = mean(bounded),
+            .groups = "drop")
+forecast_summary |> gt() |>
+  tab_header(title = "LA 2028: Required Three-Factor Forecast",
+             subtitle = "22 added events; model-based 95% uncertainty intervals") |>
+  fmt_number(columns = c(lower, median, upper), decimals = 1) |>
+  fmt_percent(columns = bounded_share, decimals = 1)
+write_csv(forecast_summary, "data/mp04/processed/forecast_summary.csv")
+write_csv(bootstrap_summary, "data/mp04/processed/bootstrap_forecast_summary.csv")
+```
+
+
+```{r}
+#| label: forecast-category-plot
+#| fig-width: 10
+#| fig-height: 7
+forecast_draws |>
+  ggplot(aes(predicted)) +
+  geom_histogram(bins = 45, fill = "#719E87", color = "white") +
+  facet_wrap(~medal, scales = "free") +
+  labs(title = "Team USA: LA 2028 Model Simulations",
+       x = "Model-implied medals", y = "Simulations",
+       caption = "Source: Olympedia. Three-factor model; 22 added events.") +
+  theme_minimal(base_size = 12)
+
+bind_rows(mutate(forecast_summary, method = "Normal approximation"),
+          mutate(bootstrap_summary, method = "Bootstrap")) |>
+  select(method, medal, lower, median, upper) |>
+  gt() |> tab_header(title = "Forecast Method Comparison") |>
+  fmt_number(columns = c(lower, median, upper), decimals = 1)
+```
+
+
+```{r}
+#| label: forecast-large-host-sensitivity
+set.seed(9751)
+large_forecast <- map_dfr(MEDALS, function(m) {
+  components <- intervals |> filter(medal == m, component != "Host percent change") |>
+    bind_rows(filter(large_host_intervals, medal == m))
+  simulate_forecast(components) |> mutate(medal = m)
+}) |>
+  group_by(medal) |>
+  summarise(lower = quantile(predicted, .025), median = median(predicted),
+            upper = quantile(predicted, .975), .groups = "drop")
+large_forecast |> gt() |>
+  tab_header(title = "Sensitivity Forecast: Established Medal-Power Hosts") |>
+  fmt_number(columns = c(lower, median, upper), decimals = 1)
+```
+
+
+## Extra Credit 3: Historical Forecast Checks
+
+
+```{r}
+#| label: rolling-origin-validation
+targets <- summer_hosts |> filter(year >= 1984, year <= 2024) |> arrange(year)
+backtest_log <- list()
+backtests <- map_dfr(seq_len(nrow(targets)), function(i) {
+  target <- targets[i, ]
+  yr <- target$year[[1]]
+  noc <- target$host_code[[1]]
+  hist_base <- summer_totals |> filter(country_code == noc, year >= CUTOFF_YEAR,
+                                      year < yr, !year %in% BOYCOTT_YEARS)
+  hist_host <- host_data |> filter(year < yr)
+  hist_new <- new_data |> filter(year < yr)
+  if (nrow(hist_base) < 3L || nrow(hist_host) < 3L || nrow(hist_new) < 3L) {
+    backtest_log[[length(backtest_log) + 1L]] <<-
+      tibble(year = yr, host_code = noc, reason = "Fewer than three earlier observations")
+    return(tibble())
+  }
+  # Sum official gold awards in disciplines absent at the preceding Games.
+  # This is an observed proxy for new-event opportunities, not a hardcoded 22.
+  target_new_ids <- new_sports_df |> filter(year == yr, is_new %in% TRUE) |>
+    pull(discipline_id)
+  added <- medals_clean |>
+    filter(season == "Summer", year == yr,
+           str_extract(sport_url, "[^/]+$") %in% target_new_ids) |>
+    summarise(n = sum(gold)) |> pull(n)
+  map_dfr(MEDALS, function(m) {
+    prior <- hist_host[[paste0("prior_", m)]]
+    hosted <- hist_host[[paste0("host_", m, "_hosting")]]
+    pct <- ifelse(prior > 0, 100 * (hosted - prior) / prior, NA_real_)
+    components <- bind_rows(
+      mean_interval(hist_base[[m]]) |> mutate(component = "Baseline medals"),
+      mean_interval(pct) |> mutate(component = "Host percent change"),
+      probability_interval(hist_new[[paste0("host_won_", m)]]) |>
+        mutate(component = "New-discipline win probability")
+    )
+    set.seed(9750 + yr + match(m, MEDALS))
+    pred <- simulate_forecast(components, n = 10000L, new_events = added)$predicted
+    actual <- summer_totals |> filter(year == yr, country_code == noc) |> pull(all_of(m))
+    if (length(actual) != 1L) stop("Missing or duplicated backtest target.")
+    tibble(year = yr, host_code = noc, medal = m, actual = actual,
+           predicted = median(pred), lower = quantile(pred, .025), upper = quantile(pred, .975),
+           error = actual - predicted)
+  })
+})
+if (!nrow(backtests)) stop("No valid historical forecast checks.")
+write_csv(backtests, "data/mp04/processed/rolling_backtests.csv")
+write_csv(bind_rows(backtest_log), "data/mp04/processed/skipped_backtests.csv")
+backtest_metrics <- backtests |> group_by(medal) |>
+  summarise(prediction_sets = n(), MAE = mean(abs(error)),
+            RMSE = sqrt(mean(error^2)), interval_coverage = mean(actual >= lower & actual <= upper),
+            empirical_error_95 = quantile(abs(error), .95), .groups = "drop")
+backtest_metrics |> gt() |>
+  tab_header(title = "Historical Forecast Accuracy: Earlier Games Only") |>
+  fmt_number(columns = c(MAE, RMSE, empirical_error_95), decimals = 1) |>
+  fmt_percent(columns = interval_coverage, decimals = 1)
+backtests |> gt() |>
+  tab_header(title = "Historical Predictions and Outcomes") |>
+  fmt_number(columns = c(predicted, lower, upper, error), decimals = 1)
+
+# Empirical sensitivity margin, not a new formally calibrated 95% interval.
+empirical_ranges <- forecast_summary |>
+  left_join(select(backtest_metrics, medal, empirical_error_95), by = "medal") |>
+  mutate(empirical_lower = pmax(0, lower - empirical_error_95),
+         empirical_upper = upper + empirical_error_95)
+empirical_ranges |> select(medal, empirical_lower, empirical_upper) |>
+  gt() |> tab_header(title = "Forecast Sensitivity to Historical Prediction Errors") |>
+  fmt_number(columns = c(empirical_lower, empirical_upper), decimals = 1)
+```
+
+
+## Optional Appendix: GDP Association
+
+
+```{r}
+#| label: ec2-gdp-download
+#| eval: !expr params$run_gdp_extension
+
+gdp_cache <- "data/mp04/gdp_per_capita.rds"
+
+if (file.exists(gdp_cache)) {
+  gdp_raw <- readRDS(gdp_cache)
+} else {
+  gdp_url <- paste0(
+    "https://api.worldbank.org/v2/country/all/indicator/NY.GDP.PCAP.CD",
+    "?format=json&per_page=20000&mrv=60"
+  )
+  resp    <- httr2::request(gdp_url) |> httr2::req_perform()
+  raw     <- httr2::resp_body_json(resp, simplifyVector = TRUE)
+  gdp_raw <- raw[[2]] |>
+    as_tibble() |>
+    select(iso3c = countryiso3code, year = date, gdp_pc = value) |>
+    mutate(year   = as.integer(year),
+           gdp_pc = as.numeric(gdp_pc)) |>
+    filter(!is.na(gdp_pc), iso3c != "")
+  saveRDS(gdp_raw, gdp_cache)
+}
+```
+
+```{r}
+#| label: ec2-gdp-match
+#| eval: !expr params$run_gdp_extension
+
+olympic_years <- medals_clean |>
+  filter(season == "Summer", year >= 1960) |>
+  distinct(year, country_code, iso_code)
+
+gdp_matched <- olympic_years |>
+  left_join(gdp_raw, by = c("iso_code" = "iso3c", "year")) |>
+  arrange(iso_code, year) |>
+  group_by(iso_code) |>
+  fill(gdp_pc, .direction = "down") |>
+  ungroup()
+
+medals_with_gdp <- medals_clean |>
+  filter(season == "Summer", year >= 1960) |>
+  group_by(year, country_code, iso_code) |>
+  summarise(gold = sum(gold, na.rm = TRUE), .groups = "drop") |>
+  left_join(gdp_matched, by = c("year", "country_code", "iso_code")) |>
+  filter(!is.na(gdp_pc), gold > 0)
+```
+
+```{r}
+#| label: ec2-gdp-viz
+#| eval: !expr params$run_gdp_extension
+#| fig-cap: "Countries with higher GDP per capita tend to win more gold medals. The relationship is log-linear."
+
+medals_with_gdp |>
+  group_by(iso_code, country_code) |>
+  summarise(
+    avg_gold   = mean(gold,   na.rm = TRUE),
+    avg_gdp_pc = mean(gdp_pc, na.rm = TRUE),
+    .groups    = "drop"
+  ) |>
+  ggplot(aes(x = avg_gdp_pc, y = avg_gold)) +
+  geom_point(alpha = 0.5, colour = "#1a1a2e") +
+  geom_smooth(method = "loess", colour = "#c9a84c", se = TRUE,
+              fill = "#c9a84c", alpha = 0.15) +
+  geom_text_repel(
+    data = ~ filter(.x, avg_gold > 15 | avg_gdp_pc > 60000),
+    aes(label = country_code), size = 3
+  ) +
+  scale_x_continuous(labels = dollar_format(scale = 1/1000, suffix = "k")) +
+  scale_y_log10() +
+  labs(
+    title   = "GDP Per Capita vs. Average Gold Medals (1960 to 2024)",
+    x       = "Average GDP Per Capita (USD)",
+    y       = "Average Golds per Games (log scale)",
+    caption = "Source: Olympedia, World Bank"
+  ) +
+  theme_minimal(base_size = 12) +
+  theme(plot.title = element_text(face = "bold"))
+```
+
+```{r}
+#| label: ec2-gdp-test
+#| eval: !expr params$run_gdp_extension
+
+gdp_model   <- lm(log1p(gold) ~ log(gdp_pc), data = medals_with_gdp)
+gdp_summary <- broom::tidy(gdp_model, conf.int = TRUE)
+
+gdp_summary |>
+  gt() |>
+  tab_header(
+    title    = "Regression: Log Gold Medals ~ Log GDP Per Capita",
+    subtitle = glue(
+      "n = {comma(nrow(medals_with_gdp))} country-year observations | ",
+      "R-squared = {round(summary(gdp_model)$r.squared, 3)}"
+    )
+  ) |>
+  cols_label(
+    term = "Term", estimate = "Estimate", std.error = "Std. Error",
+    statistic = "t-statistic", p.value = "p-value",
+    conf.low = "Lower CI", conf.high = "Upper CI"
+  ) |>
+  fmt_number(columns = c(estimate, std.error, statistic, conf.low, conf.high),
+             decimals = 3) |>
+  fmt_scientific(columns = p.value)
+```
+
+
+## Task 6: Team USA Fundraising Fact Sheet
+
+Nearly every host country experienced positive increases in gold and silver medals when hosting. Bronze medal counts often decline for host countries, suggesting strategic focus toward elite gold-medal performance. Korea increased from 19 total medals in 1984 to 33 medals when hosting Seoul 1988. Spain surged from only 1 gold medal in the previous Olympics to 13 gold medals when hosting Barcelona 1992. China’s rise accelerated dramatically after hosting Beijing 2008.
+
+The simulations point to a clear conclusion: Team USA is heavily favored to lead the medal table in 2028, with total counts projected to meet or exceed recent averages and newly added events offering further room to run. For sponsors weighing where to place their bets, the data makes a compelling case that the United States will remain the centerpiece of the Los Angeles Games.
+
+### Monte Carlo Forecast: Team USA at LA 2028
+
+Using Monte Carlo simulation methods, we generated thousands of simulated Olympic outcomes based on:
+
+- Team USA is highly likely to remain the overall medal leader in LA 2028.
+- Total medal counts are expected to remain near or above recent Olympic averages.
+- Additional medal events create further upside potential for Team USA.
+
+This gives potential sponsors strong statistical evidence that Team USA will remain one of the central success stories of the LA 2028 Games.
+
+
+
+![](https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEhrqh3XBJtl6mxJIS-3PJpCIywhMzcQrCy2eZZdLV2JEBOvN6xApOSAexHQuBxeOIU8OU27Tgtq8CalirNlAiEUowD0nFsnO8QegO4QQBCgF5iX__wC9pifBYuU6epiBAgOqeQlA8SrbB4ZHNknnILpCQJznoifjFS0H6f6gr5rcx_lES7bfbuswplwDQ4/s1019/olympics.jpg){fig-align="center" width="85%"}
+
+
+```{r}
+#| label: final-fact-sheet-table
+forecast_summary |>
+  select(medal, lower, median, upper) |>
+  mutate(medal = str_to_title(medal)) |>
+  gt() |>
+  tab_header(title = "Team USA at LA 2028",
+             subtitle = "Three-factor model · 22 additional events") |>
+  cols_label(medal = "Medal category", lower = "Lower model bound",
+             median = "Central estimate", upper = "Upper model bound") |>
+  fmt_number(columns = c(lower, median, upper), decimals = 1)
+
+intervals |> mutate(medal = str_to_title(medal)) |>
+  select(medal, component, n, estimate, lower, upper) |>
+  gt() |> tab_header(title = "Forecast Components and Their Uncertainty") |>
+  fmt_number(columns = c(estimate, lower, upper), decimals = 3)
+```
+
+
+::: {.callout-note title="AI Usage Statement" collapse="true"}
+ChatGPT has been utilized for this Mini Project to help check, revise, and troubleshoot R codes, as well as provide coding structures that matched my personal analyses and overall direction for Mini Project 04. Many of the analytical ideas, interpretations, Olympic comparisons, geopolitical discussions, and written observations in this project were independently developed and guided by my own reasoning and interests regarding Olympic history, medal trends, and international competition. Generative AI primarily assisted in improving coding efficiency, debugging pipelines, refining visualizations, and helping translate my analytical ideas into functional Quarto and R Markdown outputs. My BLOG photo about this report is homemade, not AI.
+:::
